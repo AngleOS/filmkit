@@ -4,7 +4,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## Done
 
-- [Weekly dependency / CVE review (2026-W46)](https://github.com/AngleOS/filmkit/issues/1) `filmkit#1`
 - [install: one-line installers and the agent setup prompt](https://github.com/AngleOS/filmkit/pull/18) `filmkit#18`
 - [brand: Angle Filmkit — the angle theme, the README hero, trademarks](https://github.com/AngleOS/filmkit/pull/16) `filmkit#16`
 - [site: the Angle Filmkit one-pager on GitHub Pages](https://github.com/AngleOS/filmkit/pull/26) `filmkit#26`
