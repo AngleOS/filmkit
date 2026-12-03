@@ -61,7 +61,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     defaults:
       run:
         working-directory: site
@@ -80,5 +80,13 @@ jobs:
         with:
           path: site/out
           retention-days: 1
+      # deploy-pages lists the run's artifacts once, and the list can lag the upload: on 2026-12-03 it found none 2 s
+      # after a successful upload (#156), and the artifact was listed moments later. So one retry after a pause.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
