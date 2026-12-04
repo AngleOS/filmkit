@@ -1,8 +1,8 @@
 # filmkit — rules for every contributor (human or agent)
 
 filmkit lets AI agents make brand films in HTML: a brief in; 16:9, 1:1, 4:5 and 9:16 videos out, with generated sound
-and sidecar captions. Start with `kb/00 - Home.md`, `kb/Design.md` (the spec) and `kb/Origins.md` (what the Angle films
-taught us, and the gotchas).
+and sidecar captions. Start every session by reading `kb/00 - Home.md`, `kb/01 - Now.md` and `kb/Design.md` (the spec);
+`kb/Origins.md` has what the Angle films taught us, and the gotchas.
 
 ## Layout
 ```
@@ -47,5 +47,10 @@ kb/            design, decisions, constraints (part of the hub vault)
 ## Work
 - One issue becomes one complete PR against master, `Fixes #n`, with CI green. Record lasting choices as `D-###` in
   `kb/02 - Decisions.md`.
+- Making or changing a film: load the HyperFrames skills (`npx filmkit skills`, or, before that exists, see
+  `AngleOS/angle-ai` `marketing/video/README.md` § Agents) and read `skills/filmkit/SKILL.md` once it exists.
+- `kb/` is part of the hub vault. Wikilinks use the vault path, such as `[[projects/filmkit/Design]]`; check them with
+  `~/projects/bin/kb-lint`. Durable notes: `kb/memory/MEMORY.md` indexes them (one fact per file) — read it at the
+  start of a task.
 - Hub rules (commits, tasks, agents, Mattermost) are in `~/projects/AGENTS.md`. Never add AI co-author lines to
   commits.
