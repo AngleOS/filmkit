@@ -6,6 +6,7 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 - [CI renders the sound test; scan scenes for selector strings passed to kit helpers](https://github.com/AngleOS/filmkit/issues/160) `filmkit#160` · Low
 - [Monthly instruction-file lint (2026-12)](https://github.com/AngleOS/filmkit/issues/161) `filmkit#161`
+- [Weekly memory consolidation (2026-W49)](https://github.com/AngleOS/filmkit/issues/167) `filmkit#167`
 
 ## Done
 
