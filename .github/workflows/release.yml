@@ -14,8 +14,7 @@ permissions:
 
 jobs:
   publish:
-    # The one GitHub-hosted job, unlike ci.yml: npm accepts provenance only from a cloud-hosted runner. A couple of
-    # minutes a release, within the plan's included minutes.
+    # npm accepts provenance only from a cloud-hosted runner, so this job stays GitHub-hosted whatever ci.yml runs on.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

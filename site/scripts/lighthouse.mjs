@@ -6,7 +6,7 @@ import { rm } from "node:fs/promises";
 const origin = process.env.SITE_ORIGIN;
 if (!origin) throw new Error("set SITE_ORIGIN to the running site, e.g. http://localhost:3000");
 const chromePath = process.env.CHROME_PATH;
-// Self-hosted CI runners are throwaway containers auditing our own localhost, so Chrome runs unsandboxed there.
+// CI runners are throwaway VMs auditing our own localhost, so Chrome runs unsandboxed there.
 const chromeFlags = process.env.CI ? "--headless=new --no-sandbox" : "--headless=new";
 const lhci = (...args) => execFileSync("lhci", args, { stdio: "inherit" });
 
