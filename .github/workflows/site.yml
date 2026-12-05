@@ -3,8 +3,8 @@ name: site
 # The marketing one-pager (site/): lint, types, tests with axe, the static build, and Lighthouse (mobile) asserted at
 # 0.95+ for performance, best practices and SEO and 1.0 for accessibility (site/lighthouserc.json). On master it deploys
 # to GitHub Pages at https://filmkit.anglehq.net/ (the custom domain is set on the repo's Pages settings, and
-# public/CNAME carries it in the artifact). Self-hosted runners only (AngleOS CI policy); Lighthouse needs
-# x64 Chrome, which the runner image has.
+# public/CNAME carries it in the artifact). GitHub-hosted runners, as in ci.yml: the repo is public (filmkit#162).
+# Lighthouse uses the image's Chrome.
 on:
   pull_request:
     paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml']
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: [self-hosted, ci, Linux, X64]
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: site
@@ -40,11 +40,9 @@ jobs:
       - run: pnpm build
       - name: Lighthouse, mobile (performance, best practices, SEO >= 0.95; accessibility 1.0)
         env:
-          LH_PERF_WARN_ONLY: "1"   # shared self-hosted runners: performance recorded, not asserted
-        # a free port: runners share hosts, so a fixed one could audit another job's server
+          LH_PERF_WARN_ONLY: "1"   # a hosted runner's CPU varies run to run: performance recorded, not asserted
+          SITE_ORIGIN: http://localhost:3000
         run: |
-          export PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-          export SITE_ORIGIN=http://localhost:$PORT
           pnpm start &
           timeout 60 sh -c "until curl -sf $SITE_ORIGIN/ > /dev/null; do sleep 1; done"
           pnpm lighthouse
@@ -52,9 +50,7 @@ jobs:
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: check
-    # A build and an upload, no Chrome: the light pool, so a deploy never waits behind the agents' PR CI on `ci`
-    # (2026-11-13: #119's deploy sat queued an hour on a full `ci` pool while every `ci-light` runner was idle).
-    runs-on: [self-hosted, ci-light, Linux]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write

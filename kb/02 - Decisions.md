@@ -132,7 +132,7 @@ performance checks, a11y."
   Tailwind 4, Geist, Biome, TypeScript, and Vitest with axe-core.
 - **The quality bar:** Lighthouse CI on mobile, with performance, best practices and SEO at 0.95 or more and
   accessibility at 1.0. The first local run scored 99/100/100/100.
-- **Deploy:** GitHub Pages from master (`.github/workflows/site.yml`, self-hosted runners) at
+- **Deploy:** GitHub Pages from master (`.github/workflows/site.yml`, GitHub-hosted runners since #162) at
   https://angleos.github.io/filmkit/.
 - **Pages is public.** A Pages site is public even though the repo is private (the org has no Enterprise private
   Pages). The site holds only marketing copy and example films. Its install commands work only for people with repo
@@ -189,7 +189,8 @@ ids, the owner's commit emails). Only the owner pushes or opens PRs, so the repo
   since agentd doesn't check authors. **It expires 2027-05-13**; renew it (`gh api -X PUT orgs/AngleOS/interaction-limits
   -f limit=collaborators_only -f expiry=six_months`) or gate agentd on `author_association` before then;
 - fork PR workflows need approval from every outside contributor, and the default workflow token is read-only;
-- CI stays on the self-hosted runners, so the `Default` runner group must allow public repositories.
+- CI runs on GitHub-hosted runners (#162; until then it was self-hosted, and the `Default` runner group allowed
+  public repositories), so a fork's PR never reaches our machines, and the group is closed to public repos again.
 **Why:** "peace of mind, not perfect": no secrets leak, and nobody outside can drive the fleet or the runners.
 
 ## Related

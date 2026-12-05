@@ -1,26 +1,21 @@
 ---
 name: ci-runners
-description: Where filmkit's CI jobs can run and why — Chrome for Testing is x64-only on Linux, npm provenance needs a GitHub-hosted runner
+description: Where filmkit's CI jobs can run and why — GitHub-hosted only (public repo), x64 for Chrome for Testing
 metadata:
   type: project
 ---
 
-filmkit's `ci.yml` runs on the AngleOS self-hosted runners, picking pools the way angle-ai's `ci.yml` does: the
-jobs of seconds (`runners`, `test`, `types`, `ci-ok`) take `ci-light` (0.5 CPU, 1 GiB; filmkit#125). `films` asks for
-`ci-priority` on agentd's landing candidates (`agentd/train/*`) and master pushes, so a landing doesn't queue behind
-PR CI, and for `ci` otherwise. They never ask
-for both labels. (On 2026-11-12 a candidate's `ci-ok` sat queued for 3 hours on `ci` while the `ci-light` runners were
-idle.) Two jobs can't take just any runner:
+Every filmkit workflow (`ci.yml`, `site.yml`, `release.yml`) runs on GitHub-hosted `ubuntu-latest`, never on the
+AngleOS self-hosted runners (filmkit#162). The repo is public, so a fork's pull request runs the fork's workflow; on a
+self-hosted runner one approve click would run its code on our machines, next to their caches and networks. The org's
+`Default` runner group is closed to public repos, so a self-hosted label would leave the job queued, never run.
+Hosted minutes are free for a public repo.
 
-- **`films` needs `X64`.** HyperFrames renders with Chrome for Testing, which it downloads, and Chrome for Testing has
-  no Linux ARM64 build: the Mac's Docker pool (ARM64) can't run `filmkit check` or `render`.
-- **`release.yml` runs on `ubuntu-latest`.** npm accepts `npm publish --provenance` (and trusted publishing) only from
-  a cloud-hosted runner; self-hosted runners aren't supported (docs.npmjs.com, 2026-11). The Expert chose this over
-  publishing without provenance (D-20261112-13-delegated); it's the only GitHub-hosted job.
+- **`films` needs Linux x64.** HyperFrames renders with Chrome for Testing, which it downloads, and Chrome for Testing
+  has no Linux ARM64 build: not `ubuntu-24.04-arm`.
+- **`release.yml` must stay GitHub-hosted anyway.** npm accepts provenance (and trusted publishing) only from a
+  cloud-hosted runner (D-20261112-13-delegated).
 
-**Why:** both look like they could move to the self-hosted pool and silently can't; a gate on a full pool waits hours.
-- **`test` runs at `--test-concurrency=2` on `ci-light`.** `node --test` starts a process per CPU it sees, and in a
-  runner's container it can see the host's: 9 processes took 800 MB, past the light runner's 1 GiB with its dockerd.
-
-**How to apply:** a new job of seconds takes `ci-light`, anything heavier `needs.runners.outputs.pool`; keep the `X64`
-label on any job that runs HyperFrames; leave the release job GitHub-hosted until npm supports self-hosted provenance.
+**Why:** self-hosted labels look cheaper and faster, and the pool logic (`ci-light`, `ci-priority`) from angle-ai's
+`ci.yml` is tempting to copy back; on this repo it is a remote-code-execution path into the org's hosts.
+**How to apply:** a new job takes `runs-on: ubuntu-latest`; never add `self-hosted` to a filmkit workflow.

@@ -1,13 +1,9 @@
 name: ci
 
-# One check for the ruleset to require: `ci-ok` (last job), green only when every other job succeeded. `runners` fails
-# when a job is missing from ci-ok's `needs`. Self-hosted runners only (ephemeral Linux containers with shared caches
-# on /cache), so no setup-node `cache:`: it would tar the cache up and down on every job.
-# The runners follow angle-ai's ci.yml: what ships (agentd's landing candidates, `agentd/train/*`, and master pushes)
-# asks for `ci-priority`, a share of each pool held for it, so a landing can't queue behind PR CI; a PR's own runs
-# ask for `ci`. Never both: the priority runners don't carry `ci`, or they would take PR jobs too. Work of seconds
-# (`runners`, `test`, `types`, `ci-ok`) takes the light pool, `ci-light` (0.5 CPU, 1 GiB), always up and mostly idle,
-# rather than waiting about 30 minutes behind angle-ai's e2e for a full runner (filmkit#125).
+# One check for the ruleset to require: `ci-ok` (last job), green only when every other job succeeded. `guard` fails
+# when a job is missing from ci-ok's `needs`. GitHub-hosted runners only: the repo is public, so a fork's pull request
+# runs the fork's workflow, and on a self-hosted runner one approve click would run its code next to our caches and
+# networks (filmkit#162). Hosted minutes are free for a public repo.
 on:
   pull_request:
   push:
@@ -22,12 +18,9 @@ permissions:
   contents: read
 
 jobs:
-  # The pool the full jobs below ask for, and the guard that every job is in ci-ok's `needs`.
-  runners:
-    runs-on: [self-hosted, ci-light, Linux]
+  guard:
+    runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs:
-      pool: ${{ steps.pool.outputs.pool }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ci-ok needs every job
@@ -36,20 +29,10 @@ jobs:
           needs=$(awk '/^  ci-ok:/ {f=1} f && /^    needs:/ {gsub(/.*\[|\].*|,/, " "); print; exit}' .github/workflows/ci.yml | tr -s ' ' '\n' | grep . | sort)
           missing=$(comm -23 <(echo "$jobs") <(echo "$needs"))
           [ -z "$missing" ] || { echo "::error file=.github/workflows/ci.yml::not in ci-ok's needs: ${missing//$'\n'/ }"; exit 1; }
-      - id: pool
-        env:
-          EVENT: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          case "$EVENT:$HEAD_REF" in
-            pull_request:agentd/train/* | push:*) pool=ci-priority ;;
-            *) pool=ci ;;
-          esac
-          echo "pool=$pool" >> "$GITHUB_OUTPUT"
 
   # On the oldest Node the package supports (engines) and the current LTS.
   test:
-    runs-on: [self-hosted, ci-light, Linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false # each Node's verdict, not one cancelled by the other's failure
@@ -60,40 +43,41 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
       - run: npm ci
-      # Two test files at a time (about 300 MB). By default `node --test` starts a process per CPU it sees, and in a
-      # runner's container it can see the host's: 9 of them took 800 MB, past the light runner's 1 GiB with its dockerd.
-      - run: npm test -- --test-concurrency=2
+      - run: npm test
 
   types:
-    runs-on: [self-hosted, ci-light, Linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
       - run: npm ci
       - run: npm run typecheck
 
   # Every example film checked in each of its formats (HyperFrames' lint, runtime, layout, motion and contrast passes
   # in Chrome), and every template as `new` makes it in a fresh studio, then a two-second film rendered end to end in a
-  # temp directory, not uploaded. X64: HyperFrames downloads Chrome for Testing, which has no Linux ARM64 build.
+  # temp directory, not uploaded. Linux x64 only: HyperFrames downloads Chrome for Testing, which has no Linux ARM64
+  # build, so not `ubuntu-24.04-arm`.
   films:
-    needs: runners
-    runs-on: [self-hosted, '${{ needs.runners.outputs.pool }}', Linux, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
       - run: npm ci
       - name: ffmpeg
         run: |
           command -v ffmpeg > /dev/null && exit 0
-          apt="sudo apt-get ${PKG_CACHE_APT:+-o Acquire::http::Proxy=$PKG_CACHE_APT}"
-          $apt update -qq && DEBIAN_FRONTEND=noninteractive $apt install -y -qq --no-install-recommends ffmpeg
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg
       - name: check the example films
         run: |
           failed=0
@@ -125,8 +109,8 @@ jobs:
   # push), and `!cancelled()` rather than `always()`: a run superseded by a newer push needs no verdict.
   ci-ok:
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: [runners, test, types, films]
-    runs-on: [self-hosted, ci-light, Linux]
+    needs: [guard, test, types, films]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
