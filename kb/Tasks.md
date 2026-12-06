@@ -8,6 +8,7 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [Monthly instruction-file lint (2026-12)](https://github.com/AngleOS/filmkit/issues/161) `filmkit#161`
 - [Weekly memory consolidation (2026-W49)](https://github.com/AngleOS/filmkit/issues/167) `filmkit#167`
 - [Weekly review-findings mining (2026-W49)](https://github.com/AngleOS/filmkit/issues/168) `filmkit#168`
+- [Build filmkit's Angle theme from @angleos/brand](https://github.com/AngleOS/filmkit/issues/169) `filmkit#169` · Medium
 
 ## Done
 
