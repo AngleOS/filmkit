@@ -1,15 +1,28 @@
-/* The Angle app's colour tokens (dark, and .paper for its light theme), as synced from AngleOS/angle-ai apps/web on 2026-11-12. */
+/* The Angle app's colour tokens (dark, and .paper for its light theme), as synced from AngleOS/angle-ai apps/web on
+   2026-11-12. The brand's own colours are its palette, which scripts/angle-theme.js writes from @angleos/brand into the
+   block below, so a change to the brand reaches every token that is one of them. */
+
+/* angle-theme: palette */
+:root {
+  --angle-pear: #e3ef26;
+  --angle-castleton: #145237;
+  --angle-night: #07120f;
+  --angle-jet: #2c2c2c;
+  --angle-silver: #c8c8c8;
+  --angle-white: #ffffff;
+}
+/* angle-theme: end */
 
 :root {
   color-scheme: dark;
-  --background: #07120f;
+  --background: var(--angle-night);
   --foreground: #eef3ec;
   --card: #0c1d18;
   --card-foreground: #eef3ec;
   --popover: #0c1d18;
   --popover-foreground: #eef3ec;
-  --primary: #e3ef26;
-  --primary-foreground: #07120f;
+  --primary: var(--angle-pear);
+  --primary-foreground: var(--angle-night);
   --secondary: #12291f;
   --secondary-foreground: #eef3ec;
   --muted: #12291f;
@@ -20,20 +33,20 @@
   --caution: #ffc35c;
   --border: #1c3a2d;
   --input: #1c3a2d;
-  --ring: #e3ef26;
+  --ring: var(--angle-pear);
   --sidebar: #0a1814;
   --sidebar-foreground: #eef3ec;
-  --sidebar-primary: #e3ef26;
-  --sidebar-primary-foreground: #07120f;
+  --sidebar-primary: var(--angle-pear);
+  --sidebar-primary-foreground: var(--angle-night);
   --sidebar-accent: #12291f;
   --sidebar-accent-foreground: #eef3ec;
   --sidebar-border: #1c3a2d;
-  --sidebar-ring: #e3ef26;
-  --brand-mark: #e3ef26;
-  --brand-word: #ffffff;
-  --brand-line: #e3ef26;
-  --selection: #e3ef26;
-  --selection-foreground: #07120f;
+  --sidebar-ring: var(--angle-pear);
+  --brand-mark: var(--angle-pear);
+  --brand-word: var(--angle-white);
+  --brand-line: var(--angle-pear);
+  --selection: var(--angle-pear);
+  --selection-foreground: var(--angle-night);
   --code-keyword: #ffc9c2;
   --code-string: #cfe6ff;
   --code-title: #e6d0ff;
@@ -46,37 +59,37 @@
 .paper,
 .on-paper {
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #07120f;
-  --card: #ffffff;
-  --card-foreground: #07120f;
-  --popover: #ffffff;
-  --popover-foreground: #07120f;
-  --primary: #145237;
-  --primary-foreground: #ffffff;
+  --background: var(--angle-white);
+  --foreground: var(--angle-night);
+  --card: var(--angle-white);
+  --card-foreground: var(--angle-night);
+  --popover: var(--angle-white);
+  --popover-foreground: var(--angle-night);
+  --primary: var(--angle-castleton);
+  --primary-foreground: var(--angle-white);
   --secondary: #f1f4f0;
-  --secondary-foreground: #07120f;
+  --secondary-foreground: var(--angle-night);
   --muted: #f1f4f0;
   --muted-foreground: #56665e;
   --accent: #f1f4f0;
-  --accent-foreground: #07120f;
+  --accent-foreground: var(--angle-night);
   --destructive: #c5000a;
   --caution: #8a4b00;
   --border: #e1e6df;
   --input: #e1e6df;
-  --ring: #145237;
+  --ring: var(--angle-castleton);
   --sidebar: #f6f8f5;
-  --sidebar-foreground: #07120f;
-  --sidebar-primary: #145237;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-foreground: var(--angle-night);
+  --sidebar-primary: var(--angle-castleton);
+  --sidebar-primary-foreground: var(--angle-white);
   --sidebar-accent: #eaefe8;
-  --sidebar-accent-foreground: #07120f;
+  --sidebar-accent-foreground: var(--angle-night);
   --sidebar-border: #e1e6df;
-  --sidebar-ring: #145237;
-  --brand-mark: #145237;
-  --brand-word: #07120f;
-  --brand-line: #145237;
-  --selection: #14523740;
+  --sidebar-ring: var(--angle-castleton);
+  --brand-mark: var(--angle-castleton);
+  --brand-word: var(--angle-night);
+  --brand-line: var(--angle-castleton);
+  --selection: color-mix(in srgb, var(--angle-castleton) 25%, transparent);
   --selection-foreground: var(--foreground);
   --code-keyword: #9a0d22;
   --code-string: #0a3069;
