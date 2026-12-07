@@ -86,7 +86,7 @@ test("scenes give GSAP sizes whose default is a keyword as px strings, never bar
 // Kit helpers (KM, KC.roll, AL.source/ground/vars, KB.motif/lines/lockup) run in the host window outside a scene's
 // scoped document/gsap, so a CSS selector string would match every mount of that scene in the film. Pass elements.
 const ARG = "(?:[^,()]|\\([^()]*\\))+";
-const DIRECT_OR_ARRAY = "(?:[\"'`]|\\[(?:(?:[^\\[\\]()]|\\([^()]*\\))*,\\s*)?[\"'`])";
+const DIRECT_OR_ARRAY = "(?:[\"'`]|\\[\\s*(?:(?:[^\\[\\]()]|\\([^()]*\\))*,\\s*)?[\"'`])";
 const STRING_TARGET = `(?:${DIRECT_OR_ARRAY}|(?:[^,()?:]|\\([^()]*\\))*\\?\\s*(?:${DIRECT_OR_ARRAY}|(?:[^,():]|\\([^()]*\\))*:\\s*${DIRECT_OR_ARRAY}))`;
 const SELECTOR_HELPER_CALL = new RegExp(
   `\\b(?:(?:AL\\.(?:source|ground|vars)|KB\\.(?:motif|lines|lockup))\\s*\\(\\s*${STRING_TARGET}` +
@@ -104,6 +104,8 @@ test("scenes pass elements, never selector strings, to kit helpers", () => {
     "KM.arrive(tl, '#card', 0.1)",
     "KM.out(tl, `#box`, v.out)",
     'KM.out(tl, [svg, "#line"], v.out)',
+    'KM.out(tl, [ "#box", svg ], v.out)',
+    'KM.out(tl, [\n  "#box",\n  svg,\n], v.out)',
     'KM.out(tl, [$("a"), ".word"], v.out)',
     'KM.type(tl, "#cmd", v.command, 0.4, 15)',
     'KM.press(tl, "#btn", $("cursor"), 2.1)',
