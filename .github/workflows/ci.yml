@@ -96,9 +96,10 @@ jobs:
               node src/cli/index.js check "$name" --studio "$studio"; } || failed=1
           done
           exit "$failed"
-      # The README's quick start, verbatim, in a clean temp dir, with npx's filmkit being this checkout.
-      - name: the quick start
-        run: FILMKIT_RENDER=1 node --test test/quickstart.test.js
+      # The README's quick start verbatim in a clean temp dir (with npx's filmkit being this checkout), and the sound
+      # test's rendered MP4 loudness check.
+      - name: the quick start and sound render
+        run: FILMKIT_RENDER=1 node --test test/quickstart.test.js test/sound.test.js
       - name: render two seconds
         run: |
           studio=$(mktemp -d)
