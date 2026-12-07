@@ -17,6 +17,7 @@ const COLOURS = [
   [["grounds", "paper"], "white"],
   [["accent"], "pear"],
   [["accentOn", "paper"], "castleton"],
+  [["text", "onPaper"], "night"],
   [["text", "wordmark"], "white"],
 ];
 
