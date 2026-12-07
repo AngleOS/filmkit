@@ -42,7 +42,8 @@
   "scripts": {
     "test": "node --test",
     "typecheck": "tsc -p .",
-    "docs": "node scripts/docs.js"
+    "docs": "node scripts/docs.js",
+    "angle-theme": "node scripts/angle-theme.js"
   },
   "dependencies": {
     "@clack/prompts": "1.9.0",

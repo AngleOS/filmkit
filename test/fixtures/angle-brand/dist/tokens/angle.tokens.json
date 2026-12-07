@@ -1,0 +1,49 @@
+{
+  "color": {
+    "pear": {
+      "$type": "color",
+      "$value": "#E3EF26"
+    },
+    "castleton": {
+      "$type": "color",
+      "$value": "#145237"
+    },
+    "night": {
+      "$type": "color",
+      "$value": "#07120F"
+    },
+    "jet": {
+      "$type": "color",
+      "$value": "#2C2C2C"
+    },
+    "silver": {
+      "$type": "color",
+      "$value": "#C8C8C8"
+    },
+    "white": {
+      "$type": "color",
+      "$value": "#FFFFFF"
+    }
+  },
+  "colourway": {
+    "night": {
+      "$description": "the default",
+      "ground": {
+        "$type": "color",
+        "$value": "{color.night}"
+      },
+      "mark": {
+        "$type": "color",
+        "$value": "{color.pear}"
+      },
+      "word": {
+        "$type": "color",
+        "$value": "{color.white}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{color.pear}"
+      }
+    }
+  }
+}
