@@ -2,6 +2,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { BRAND_COLORS } from "@/lib/angle-brand";
 import { SITE_URL } from "@/lib/content";
 import "./globals.css";
 
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07120f",
+  themeColor: BRAND_COLORS.night,
   colorScheme: "dark",
   viewportFit: "cover",
 };
