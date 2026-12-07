@@ -6,12 +6,9 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 - [CI renders the sound test; scan scenes for selector strings passed to kit helpers](https://github.com/AngleOS/filmkit/issues/160) `filmkit#160` · Low
 
-## Todo
+## In Progress
 
-- [Monthly instruction-file lint (2026-12)](https://github.com/AngleOS/filmkit/issues/161) `filmkit#161`
 - [Weekly memory consolidation (2026-W49)](https://github.com/AngleOS/filmkit/issues/167) `filmkit#167`
-- [Weekly review-findings mining (2026-W49)](https://github.com/AngleOS/filmkit/issues/168) `filmkit#168`
-- [Weekly dependency / CVE review (2026-W50)](https://github.com/AngleOS/filmkit/issues/171) `filmkit#171`
 
 ## Done
 
@@ -22,6 +19,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [Weekly dependency / CVE review (2026-W48)](https://github.com/AngleOS/filmkit/issues/151) `filmkit#151`
 - [Weekly dependency / CVE review (2026-W49)](https://github.com/AngleOS/filmkit/issues/153) `filmkit#153`
 - [fix master: deploy](https://github.com/AngleOS/filmkit/issues/156) `filmkit#156`
+- [Monthly instruction-file lint (2026-12)](https://github.com/AngleOS/filmkit/issues/161) `filmkit#161`
 - [CI: GitHub-hosted runners for the public repo; close self-hosted runners to public repos](https://github.com/AngleOS/filmkit/issues/162) `filmkit#162` · High
 - [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/165) `filmkit#165`
-- [Build filmkit's Angle theme from @angleos/brand](https://github.com/AngleOS/filmkit/issues/169) `filmkit#169` · Medium
