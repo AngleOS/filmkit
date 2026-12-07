@@ -1,6 +1,8 @@
 ---
 name: ci-runners
 description: Where filmkit's CI jobs can run and why — GitHub-hosted only (public repo), x64 for Chrome for Testing
+verified: 2026-12-07
+source: "AngleOS/filmkit#162, AngleOS/filmkit#164; .github/workflows/ci.yml, site.yml, release.yml"
 metadata:
   type: project
 ---

@@ -1,6 +1,8 @@
 ---
 name: svg-clip-seam
 description: Chrome antialiases an SVG clip-path per shape, so a logo cut in two with clip-path shows its lower shapes as a hairline along the cut; mask the halves and overlap them instead
+verified: 2026-12-07
+source: "AngleOS/filmkit#67; themes/default/brand.js"
 metadata:
   type: project
 ---

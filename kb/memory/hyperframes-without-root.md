@@ -1,6 +1,8 @@
 ---
 name: hyperframes-without-root
 description: Running HyperFrames check/snapshot on a Linux agent host without root — Chrome's missing libs via apt-get download, and its disk guard
+verified: 2026-12-07
+source: "AngleOS/filmkit#30; recall bfa7c320:37, b36612cb:72"
 metadata:
   type: project
 ---

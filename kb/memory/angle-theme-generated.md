@@ -1,6 +1,8 @@
 ---
 name: angle-theme-generated
 description: themes/angle and site's Angle brand files (logos, Geist fonts, palette, lockup marks, favicon) are written by scripts/angle-theme.js from @angleos/brand; edit the brand, not those parts
+verified: 2026-12-07
+source: "AngleOS/filmkit#170, AngleOS/filmkit#172; scripts/angle-theme.js, test/angle-theme.test.js"
 metadata:
   type: project
 ---
