@@ -54,19 +54,88 @@ test("kit code names no colour: every colour comes from the theme", () => {
   }
 });
 
+/** Every scene, example film, brand film and template HTML file in the repo. */
+const sceneHtmlFiles = () => {
+  const roots = [
+    new URL("../examples/studio/films/", import.meta.url),
+    new URL("../brand/films/", import.meta.url),
+    new URL("../templates/", import.meta.url),
+  ];
+  return [
+    ...scenes.map((f) => new URL(`scenes/${f}`, kit)),
+    ...roots.flatMap((root) =>
+      readdirSync(root, { recursive: true }).filter((f) => String(f).endsWith(".html")).map((f) => new URL(String(f), root)),
+    ),
+  ];
+};
+
+/** Inline `<script>` bodies of an HTML file. @param {URL} file */
+const inlineScripts = (file) =>
+  [...readFileSync(file, "utf8").matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n");
+
 // GSAP takes a number's unit from the property's computed value; where that is a keyword (max-width's none, gap's
 // normal, padding's empty shorthand) a bare number is dropped without an error. The chat scene's bubble lost its
 // max-width in 9:16 this way. Films and templates are checked too, inline scripts included.
 test("scenes give GSAP sizes whose default is a keyword as px strings, never bare numbers", () => {
-  const films = new URL("../examples/studio/films/", import.meta.url);
-  const templates = new URL("../templates/", import.meta.url);
-  const own = [films, templates].flatMap((root) =>
-    readdirSync(root, { recursive: true }).filter((f) => String(f).endsWith(".html")).map((f) => new URL(String(f), root)),
-  );
   const bare = /\b(?:max|min)(?:Width|Height)\s*:\s*(?![\s"'`])|\b(?:padding|margin|gap|inset)\s*:\s*[\d(]/;
-  for (const file of [...scenes.map((f) => new URL(`scenes/${f}`, kit)), ...own]) {
-    const scripts = readFileSync(file, "utf8").split("<script>").slice(1).join("");
-    assert.doesNotMatch(scripts, bare, file.pathname);
+  for (const file of sceneHtmlFiles()) {
+    assert.doesNotMatch(inlineScripts(file), bare, file.pathname);
+  }
+});
+
+// Kit helpers (KM, KC.roll, AL.source/ground/vars, KB.motif/lines/lockup) run in the host window outside a scene's
+// scoped document/gsap, so a CSS selector string would match every mount of that scene in the film. Pass elements.
+const ARG = "(?:[^,()]|\\([^()]*\\))+";
+const DIRECT_OR_ARRAY = "(?:[\"'`]|\\[\\s*(?:(?:[^\\[\\]()]|\\([^()]*\\))*,\\s*)?[\"'`])";
+const STRING_TARGET = `(?:${DIRECT_OR_ARRAY}|(?:[^,()?:]|\\([^()]*\\))*\\?\\s*(?:${DIRECT_OR_ARRAY}|(?:[^,():]|\\([^()]*\\))*:\\s*${DIRECT_OR_ARRAY}))`;
+const SELECTOR_HELPER_CALL = new RegExp(
+  `\\b(?:(?:AL\\.(?:source|ground|vars)|KB\\.(?:motif|lines|lockup))\\s*\\(\\s*${STRING_TARGET}` +
+  `|(?:KM\\.(?!wordSpans\\b)\\w+|KC\\.roll)\\s*\\(\\s*${ARG},\\s*${STRING_TARGET}` +
+  `|KM\\.press\\s*\\(\\s*${ARG},\\s*${ARG},\\s*${STRING_TARGET})`,
+);
+
+test("scenes pass elements, never selector strings, to kit helpers", () => {
+  for (const file of sceneHtmlFiles()) {
+    const hit = SELECTOR_HELPER_CALL.exec(inlineScripts(file));
+    assert.equal(hit?.[0] ?? null, null, file.pathname);
+  }
+  for (const bad of [
+    'KM.words(tl, ".word", 0.15)',
+    "KM.arrive(tl, '#card', 0.1)",
+    "KM.out(tl, `#box`, v.out)",
+    'KM.out(tl, [svg, "#line"], v.out)',
+    'KM.out(tl, [ "#box", svg ], v.out)',
+    'KM.out(tl, [\n  "#box",\n  svg,\n], v.out)',
+    'KM.out(tl, [$("a"), ".word"], v.out)',
+    'KM.type(tl, "#cmd", v.command, 0.4, 15)',
+    'KM.press(tl, "#btn", $("cursor"), 2.1)',
+    'KM.press(tl, $("btn"), "#cursor", 2.1)',
+    'KM.press(tl, $("btn"), v.cursor ? "#cursor" : null, 2.1)',
+    'KM.press(tl, $("btn"), v.cursor ? null : "#cursor", 2.1)',
+    'KC.roll(tl, "#num", 0, 100, 0.35, 1, fmt)',
+    'AL.ground("#root", "ink")',
+    'AL.source("#src", v.source)',
+    'AL.vars("#root", window.__hyperframes)',
+    'KB.motif("#motif")',
+    'KB.lockup("#lockup")',
+  ]) {
+    assert.match(bad, SELECTOR_HELPER_CALL, bad);
+  }
+  for (const ok of [
+    'KM.wordSpans("Hello *world*")',
+    'KM.words(tl, line.querySelectorAll(".word"), 0.15)',
+    'KM.out(tl, [$("a"), $("b")], v.out)',
+    'KM.type(tl, $("tm-cmd"), "ls -la", 0.4, 15)',
+    'KM.type(tl, $("tm-cmd"), ok ? "yes" : "no", 0.4, 15)',
+    'KM.press(tl, $("co-send"), v.cursor ? $("co-cursor") : null, 1)',
+    'KC.roll(tl, $("co-num"), 0, 100, 0.35, 1, fmt, "expo.out")',
+    'AL.ground($("root"), "ink")',
+    'AL.ground($("root"), dark ? "ink" : "paper")',
+    'AL.source($("src"), "Source: Acme")',
+    'AL.app("stage")',
+    'KB.motif($("hr-lines"))',
+  ]) {
+    assert.doesNotMatch(ok, SELECTOR_HELPER_CALL, ok);
   }
 });
 
