@@ -1,6 +1,8 @@
 ---
 name: ffmpeg-without-drawtext
 description: Homebrew's ffmpeg 8 has no drawtext filter, so filmkit draws text into images itself (contact sheet labels)
+verified: 2026-12-07
+source: "AngleOS/filmkit#33; src/build/contact.js"
 metadata:
   type: project
 ---

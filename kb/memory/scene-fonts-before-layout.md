@@ -1,6 +1,8 @@
 ---
 name: scene-fonts-before-layout
 description: A HyperFrames scene's script runs before the theme's web fonts load, so text measured there (canvas measureText) gets the fallback face's width
+verified: 2026-12-07
+source: "AngleOS/filmkit#142; themes/default/brand.js, kit/scenes/mark.html, kit/scenes/endcard.html, kit/chart.js"
 metadata:
   type: project
 ---

@@ -1,6 +1,8 @@
 ---
 name: site-glob-override
 description: site/package.json overrides rimraf 3's glob to 14 so @lhci/cli's chrome-launcher stops pulling the flagged glob 7; drop it when @lhci/cli leaves chrome-launcher 0.13
+verified: 2026-12-07
+source: "AngleOS/filmkit#165, AngleOS/filmkit#166; site/package.json, site/pnpm-lock.yaml"
 metadata:
   type: project
 ---

@@ -1,6 +1,8 @@
 ---
 name: hyperframes-render-progress
 description: HyperFrames 0.8.186 render prints @hf-progress JSON lines on a non-TTY stdout (compile, capture, encode, assemble), which filmkit's progress line reads; check and snapshot print none
+verified: 2026-12-07
+source: "AngleOS/filmkit#64; src/progress.js, src/hyperframes.js"
 metadata:
   type: reference
 ---
