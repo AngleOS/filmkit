@@ -1,6 +1,8 @@
 ---
 name: composition-variables-quoting
 description: an apostrophe in a data-composition-variables label ends the single-quoted attribute and breaks the scene's JSON
+verified: 2026-12-07
+source: "AngleOS/filmkit#34; src/hyperframes.js, examples/studio/films/loop/compositions/orbit.html"
 metadata:
   type: project
 ---

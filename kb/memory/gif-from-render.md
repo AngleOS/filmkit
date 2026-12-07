@@ -1,6 +1,8 @@
 ---
 name: gif-from-render
 description: A GIF made from a filmkit MP4 renders every frame anew (the MP4's noise), so a mostly still film comes out megabytes; mpdecimate first, and -final_delay to keep the last hold
+verified: 2026-12-07
+source: "AngleOS/filmkit#149; examples/studio/films/setup/brief.md"
 metadata:
   type: project
 ---

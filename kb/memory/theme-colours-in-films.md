@@ -1,6 +1,8 @@
 ---
 name: theme-colours-in-films
 description: A film sees only theme.css's custom properties (no --destructive or other shadcn tokens), and *accent* marks one word, not a phrase
+verified: 2026-12-07
+source: "AngleOS/filmkit#99; src/theme.js, kit/motion.js, themes/angle/tokens.css"
 metadata:
   type: project
 ---

@@ -1,6 +1,8 @@
 ---
 name: hyperframes-relative-start-lint
 description: HyperFrames 0.8.186 lint warns subcomposition_blanks_before_host on every host when id-relative data-starts chain
+verified: 2026-12-07
+source: "AngleOS/filmkit#21; src/hyperframes.js, examples/studio/films/smoke/index.html"
 metadata:
   type: project
 ---

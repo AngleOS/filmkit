@@ -1,6 +1,8 @@
 ---
 name: hyperframes-preview-watch
 description: How HyperFrames 0.8.186 Studio reloads on file changes, and why filmkit preview copies single files and kills a process group
+verified: 2026-12-07
+source: "AngleOS/filmkit#43; src/build/watch.js, src/cli/commands/preview.js, src/hyperframes.js"
 metadata:
   type: reference
 ---
