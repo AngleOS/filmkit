@@ -4,10 +4,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## In Review
 
-- [Build filmkit's Angle theme from @angleos/brand](https://github.com/AngleOS/filmkit/issues/169) `filmkit#169` · Medium
-
-## In Progress
-
 - [CI renders the sound test; scan scenes for selector strings passed to kit helpers](https://github.com/AngleOS/filmkit/issues/160) `filmkit#160` · Low
 
 ## Todo
@@ -28,3 +24,4 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [fix master: deploy](https://github.com/AngleOS/filmkit/issues/156) `filmkit#156`
 - [CI: GitHub-hosted runners for the public repo; close self-hosted runners to public repos](https://github.com/AngleOS/filmkit/issues/162) `filmkit#162` · High
 - [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/165) `filmkit#165`
+- [Build filmkit's Angle theme from @angleos/brand](https://github.com/AngleOS/filmkit/issues/169) `filmkit#169` · Medium
