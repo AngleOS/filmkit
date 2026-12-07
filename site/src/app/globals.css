@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
-/* Angle's palette (themes/angle/theme.json) and Geist. Night is the ground, Pear the one accent per line. */
+/* Angle's palette (@angleos/brand, via scripts/angle-theme.js) and Geist. Night is the ground, Pear the one accent per line. */
 @theme {
+  /* angle-theme: palette */
   --color-night: #07120f;
-  --color-night-2: #0b1916;
   --color-castleton: #145237;
+  --color-pear: #e3ef26;
+  /* angle-theme: end */
+  --color-night-2: #0b1916;
   --color-line: #1c3a2d;
   --color-ink: #eef3ec;
   --color-muted: #a9bdb2;
-  --color-pear: #e3ef26;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
