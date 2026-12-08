@@ -64,9 +64,9 @@ jobs:
       - run: npm run typecheck
 
   # Every example film checked in each of its formats (HyperFrames' lint, runtime, layout, motion and contrast passes
-  # in Chrome), and every template as `new` makes it in a fresh studio, then a two-second film rendered end to end in a
-  # temp directory, not uploaded. Linux x64 only: HyperFrames downloads Chrome for Testing, which has no Linux ARM64
-  # build, so not `ubuntu-24.04-arm`.
+  # in Chrome), and every template as `new` makes it in a fresh studio, then the README's quick start, which renders
+  # in a temp directory, not uploaded. Linux x64 only: HyperFrames downloads Chrome for Testing, which has no Linux
+  # ARM64 build, so not `ubuntu-24.04-arm`.
   films:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -89,13 +89,16 @@ jobs:
             node src/cli/index.js check "$(basename "$film")" --studio examples/studio || failed=1
           done
           exit "$failed"
+      # Not the quick start's template: the quick start below makes and checks it the same way.
       - name: check every template
         run: |
           studio=$(mktemp -d)/acme
           node src/cli/index.js init "$studio" --name Acme
+          quickstart=$(sed -n '/<!-- quickstart -->/,/^```$/p' README.md | grep -o -- '--template [a-z-]*' | head -1 | cut -d' ' -f2)
           failed=0
           for template in templates/*/index.html; do
             name=$(basename "$(dirname "$template")")
+            [ "$name" = "$quickstart" ] && continue
             { node src/cli/index.js new "$name" --template "$name" --studio "$studio" &&
               node src/cli/index.js check "$name" --studio "$studio"; } || failed=1
           done
@@ -104,11 +107,6 @@ jobs:
       # test's rendered MP4 loudness check.
       - name: the quick start and sound render
         run: FILMKIT_RENDER=1 node --test test/quickstart.test.js test/sound.test.js
-      - name: render two seconds
-        run: |
-          studio=$(mktemp -d)
-          cp -R test/fixtures/render/. "$studio"
-          node src/cli/index.js render two-seconds --studio "$studio"
 
   # The hub's secret scan (AngleOS/projects templates/workflows/secret-scan.yml, same steps, version and checksums):
   # gitleaks over the commits a PR adds, with .gitleaks.toml's allowlist when there is one. It lives here rather than
