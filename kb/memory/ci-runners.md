@@ -20,4 +20,6 @@ Hosted minutes are free for a public repo.
 
 **Why:** self-hosted labels look cheaper and faster, and the pool logic (`ci-light`, `ci-priority`) from angle-ai's
 `ci.yml` is tempting to copy back; on this repo it is a remote-code-execution path into the org's hosts.
-**How to apply:** a new job takes `runs-on: ubuntu-latest`; never add `self-hosted` to a filmkit workflow.
+**How to apply:** a new job takes `runs-on: ubuntu-latest`; never add `self-hosted` to a filmkit workflow. It also
+takes a `timeout-minutes` (about twice its p90 runtime) and SHA-pinned actions (`owner/repo@<sha> # vX.Y.Z`): ci.yml's
+`guard` runs `npm run lint:workflows` and fails without them (filmkit#179).
