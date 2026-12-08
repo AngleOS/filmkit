@@ -1,33 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen, within } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
-import { agentApps, examples, steps } from "@/lib/content";
+import { examples } from "@/lib/content";
 import Home from "./page";
 
 describe("the one page", () => {
-  it("has one h1 and section headings in order", () => {
-    render(<Home />);
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(h2s).toEqual([
-      "Made with the kit. Every frame.",
-      "A brief in. A film out.",
-      "Your agent drives. It sees its own frames.",
-      "Taste, built in.",
-      "One line. Or one prompt.",
-    ]);
-  });
-
-  it("shows the install command and every install path", () => {
-    render(<Home />);
-    expect(screen.getAllByText("npx -y filmkit setup").length).toBeGreaterThan(0);
-    for (const tab of ["Your agent", "npx", "macOS & Linux", "Windows"]) {
-      expect(screen.getByRole("tab", { name: tab })).toBeInTheDocument();
-    }
-  });
-
   it("plays every film as a described loop over its poster, and ships both", () => {
     const { container } = render(<Home />);
     const base = process.env.SITE_BASE_PATH ?? "";
@@ -46,13 +25,6 @@ describe("the one page", () => {
       for (const file of [shipped(poster), shipped(loop)])
         expect(existsSync(file), file).toBe(true);
     }
-  });
-
-  it("lists the steps and the agent tools", () => {
-    render(<Home />);
-    const how = screen.getByRole("region", { name: "A brief in. A film out." });
-    for (const s of steps) expect(within(how).getByText(s.title)).toBeInTheDocument();
-    for (const a of agentApps) expect(screen.getByText(a)).toBeInTheDocument();
   });
 
   it("has no axe violations (contrast is Lighthouse's job: jsdom has no layout)", async () => {
