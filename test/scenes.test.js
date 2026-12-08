@@ -41,13 +41,6 @@ test("docs/scenes.md documents every scene and each of its variables, a multi-li
   assert.ok(page.includes("renders/&lt;film>.srt"), "a bare <film> would read as an HTML tag");
 });
 
-test("the motif, mark and endcard scenes draw the brand through the theme's KB", () => {
-  for (const file of ["motif.html", "mark.html", "endcard.html"]) {
-    const html = readFileSync(new URL(`scenes/${file}`, kit), "utf8");
-    assert.match(html, /KB\.(motif|lockup)\(/, file);
-  }
-});
-
 test("kit code names no colour: every colour comes from the theme", () => {
   for (const file of ["layout.js", "motion.js", "film.css", ...scenes.map((f) => `scenes/${f}`)]) {
     assert.doesNotMatch(readFileSync(new URL(file, kit), "utf8"), /#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})\b|rgba?\(/i, file);

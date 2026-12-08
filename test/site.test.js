@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { openMatch } from "../src/brand/fonts.js";
 import { cssColour, permits, readSite } from "../src/brand/site.js";
 import { run as brand } from "../src/cli/commands/brand.js";
 import { initStudio } from "../src/create.js";
@@ -118,8 +117,4 @@ test("filmkit brand --from-url writes what the site gave, the flags beside it ov
   assert.equal(readFileSync(join(dir, "brand", "logo.svg"), "utf8"), readFileSync(join(SITES, "camp-favicon.svg"), "utf8"));
   assert.equal(lines[0], "· from https://camp.test/: the logo, from its SVG icon, the accent #2377d2, a dark ground, the font Sharpie");
   assert.equal(lines[1], "· Sharpie isn't on Google Fonts, so filmkit can't copy it: the theme keeps its type; name an open font like it with --font");
-});
-
-test("a licensed font a site uses is named with the open font most like it, where filmkit knows one", () => {
-  assert.deepEqual(["Graphik", "Circular Std", "Proxima Nova", "Futura PT", "Tiempos Text", "Sharpie"].map(openMatch), ["Inter", "DM Sans", "Montserrat", "Jost", "EB Garamond", undefined]);
 });

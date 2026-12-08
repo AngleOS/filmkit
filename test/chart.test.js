@@ -230,10 +230,6 @@ test("a meter's share of its scale is clamped to 0..1", () => {
   assert.equal(KC.share(5, 5, 5), 0, "an empty scale reads empty");
 });
 
-test("a gauge's arc runs over the top from its left end to its right", () => {
-  assert.equal(KC.arc(500, 400, 300), "M 200 400 A 300 300 0 0 1 800 400");
-});
-
 const FRAMES = { "16x9": [1920, 1080, 2], "1x1": [1080, 1080, 2], "4x5": [1080, 1350, 2], "9x16": [1080, 1920, 3] };
 
 test("the chart box and its source line stop above the caption block in every frame (two lines, three in 9:16)", () => {

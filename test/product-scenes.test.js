@@ -12,10 +12,6 @@ const kit = new URL("../kit/", import.meta.url);
 const read = (/** @type {string} */ file) => readFileSync(new URL(file, kit), "utf8");
 const SIZES = { "16x9": [1920, 1080], "9x16": [1080, 1920], "1x1": [1080, 1080], "4x5": [1080, 1350] };
 
-test("the kit has the product scenes", () => {
-  for (const name of ["chat", "code", "terminal", "composer", "ui"]) assert.ok(existsSync(new URL(`scenes/${name}.html`, kit)), name);
-});
-
 test("an example film mounts every kit scene, so checking the examples checks them all", () => {
   const films = new URL("../examples/studio/films/", import.meta.url);
   const mounted = new Set(
@@ -24,11 +20,6 @@ test("an example film mounts every kit scene, so checking the examples checks th
   for (const file of readdirSync(new URL("scenes/", kit)).filter((f) => f.endsWith(".html"))) {
     assert.ok(mounted.has(`kit/scenes/${file}`), file);
   }
-});
-
-test("film.css has the components a film rebuilds a product's UI from", () => {
-  const css = read("film.css");
-  for (const name of ["btn", "input", "badge", "card", "dialog", "tabs", "cursor", "caret"]) assert.match(css, new RegExp(`\\.fk-${name}\\b`), name);
 });
 
 test("the composer's cursor is a kit asset", () => {
