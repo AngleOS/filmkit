@@ -5,7 +5,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 ## In Review
 
 - [Test diet: delete low-value tests](https://github.com/AngleOS/filmkit/issues/178) `filmkit#178` · Low
-- [CI hygiene: timeout-minutes on every job, SHA-pinned actions, and a workflow lint](https://github.com/AngleOS/filmkit/issues/179) `filmkit#179` · Low
 
 ## Done
 
