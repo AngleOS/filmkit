@@ -23,6 +23,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # p90 3.8 min (max 8.6) over the last 30 runs, ×2
     defaults:
       run:
         working-directory: site
@@ -51,6 +52,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # p90 4.3 min over the last 9 deploys, ×2
     permissions:
       contents: read
       pages: write

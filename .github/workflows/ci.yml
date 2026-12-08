@@ -1,9 +1,10 @@
 name: ci
 
 # One check for the ruleset to require: `ci-ok` (last job), green only when every other job succeeded. `guard` fails
-# when a job is missing from ci-ok's `needs`. GitHub-hosted runners only: the repo is public, so a fork's pull request
-# runs the fork's workflow, and on a self-hosted runner one approve click would run its code next to our caches and
-# networks (filmkit#162). Hosted minutes are free for a public repo.
+# when a job is missing from ci-ok's `needs`, and when any workflow's job has no `timeout-minutes` or an action isn't
+# pinned to a commit SHA (scripts/lint-workflows.js). GitHub-hosted runners only: the repo is public, so a fork's pull
+# request runs the fork's workflow, and on a self-hosted runner one approve click would run its code next to our caches
+# and networks (filmkit#162). Hosted minutes are free for a public repo.
 on:
   pull_request:
   push:
@@ -29,6 +30,9 @@ jobs:
           needs=$(awk '/^  ci-ok:/ {f=1} f && /^    needs:/ {gsub(/.*\[|\].*|,/, " "); print; exit}' .github/workflows/ci.yml | tr -s ' ' '\n' | grep . | sort)
           missing=$(comm -23 <(echo "$jobs") <(echo "$needs"))
           [ -z "$missing" ] || { echo "::error file=.github/workflows/ci.yml::not in ci-ok's needs: ${missing//$'\n'/ }"; exit 1; }
+      # The runner image's Node: the script is dependency-free.
+      - name: every job has a timeout, every action a pinned SHA
+        run: node scripts/lint-workflows.js
 
   # On the oldest Node the package supports (engines) and the current LTS.
   test:
