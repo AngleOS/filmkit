@@ -8,7 +8,10 @@ import { angleTheme } from "../scripts/angle-theme.js";
 
 const THEME = fileURLToPath(new URL("../themes/angle", import.meta.url));
 const SITE = fileURLToPath(new URL("../site", import.meta.url));
-const FIXTURE = fileURLToPath(new URL("fixtures/angle-brand", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("fixtures", import.meta.url));
+// The release the committed theme was written from, which names its fixture.
+const VERSION = readFileSync(join(THEME, ".brand-version"), "utf8").match(/^@angleos\/brand (\d+\.\d+\.\d+)\n$/)?.[1];
+const FIXTURE = join(FIXTURES, `angle-brand-${VERSION}`);
 const SITE_FILES = ["src/app/icon.svg", "src/app/globals.css", "src/lib/angle-brand.ts"];
 
 // The fixture is @angleos/brand's layout with only what the theme already publishes; its fonts are the theme's, so
@@ -37,6 +40,7 @@ async function generate(pkg) {
 }
 
 test("the committed angle theme and site brand files are what scripts/angle-theme.js writes from the brand package", async () => {
+  assert.deepEqual(readdirSync(FIXTURES).filter((f) => f.startsWith("angle-brand-")), [`angle-brand-${VERSION}`], "one fixture, the release themes/angle/.brand-version names");
   const { theme, site } = await generate(brand());
   assert.deepEqual(files(theme), files(THEME));
   for (const f of files(THEME)) assert.ok(readFileSync(join(theme, f)).equals(readFileSync(join(THEME, f))), `themes/angle/${f} is stale: npm run angle-theme -- <@angleos/brand>`);
@@ -87,8 +91,12 @@ test("fixture sync writes only the public subset and round-trips cleanly", async
   writeFileSync(join(pkg, "README.md"), "private readme");
   writeFileSync(join(pkg, "lib/cli.js"), "// private cli");
 
-  const synced = mkdtempSync(join(tmpdir(), "angle-fixture-"));
-  await angleTheme(pkg, { theme: null, site: null, fixture: synced });
+  const fixtures = mkdtempSync(join(tmpdir(), "angle-fixtures-"));
+  mkdirSync(join(fixtures, "angle-brand-0.0.1"));
+  writeFileSync(join(fixtures, "other.json"), "{}");
+  await angleTheme(pkg, { theme: null, site: null, fixtures });
+  assert.deepEqual(readdirSync(fixtures).sort(), [`angle-brand-${VERSION}`, "other.json"], "the old release's fixture goes");
+  const synced = join(fixtures, `angle-brand-${VERSION}`);
   assert.deepEqual(files(synced), ["dist/tokens/angle.tokens.json", "lib/marks.js", "package.json"]);
   assert.equal(existsSync(join(synced, "README.md")), false);
   assert.equal(existsSync(join(synced, "lib/cli.js")), false);
@@ -103,6 +111,10 @@ test("fixture sync writes only the public subset and round-trips cleanly", async
 });
 
 test("the generator names what the brand package lacks", async () => {
+  const notBrand = brand();
+  writeFileSync(join(notBrand, "package.json"), JSON.stringify({ name: "@angleos/ui", version: "1.0.0" }));
+  await assert.rejects(generate(notBrand), /is not an @angleos\/brand package \(its package.json names @angleos\/ui@1\.0\.0\)/);
+
   const noColour = brand();
   writeFileSync(join(noColour, "dist/tokens/angle.tokens.json"), JSON.stringify({ color: {}, colourway: {} }));
   await assert.rejects(generate(noColour), /the brand has no colour "night"/);
