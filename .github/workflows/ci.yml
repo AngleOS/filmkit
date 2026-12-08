@@ -106,11 +106,43 @@ jobs:
           cp -R test/fixtures/render/. "$studio"
           node src/cli/index.js render two-seconds --studio "$studio"
 
+  # The hub's secret scan (AngleOS/projects templates/workflows/secret-scan.yml, same steps, version and checksums):
+  # gitleaks over the commits a PR adds, with .gitleaks.toml's allowlist when there is one. It lives here rather than
+  # in its own secret-scan.yml so ci-ok can need it (`pj forms` sees it here and asks for no copy). PRs only: on a push
+  # github.event.pull_request is empty, and ci-ok, the one thing that would read its result, doesn't run on pushes.
+  secret-scan:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (this PR's commits)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          VERSION: 8.30.1
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64|amd64) arch=x64 sum=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+            aarch64|arm64) arch=arm64 sum=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;;
+            *) echo "no gitleaks build pinned for $(uname -m)"; exit 1 ;;
+          esac
+          tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+          curl -fsSL --retry 3 -o "$tmp/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_$arch.tar.gz"
+          echo "$sum  $tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
+          "$tmp/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="$BASE..$HEAD" .
+
   # The one check a ruleset requires: green when every job above succeeded, red otherwise. PRs only (nothing gates a
   # push), and `!cancelled()` rather than `always()`: a run superseded by a newer push needs no verdict.
   ci-ok:
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: [guard, test, types, films]
+    needs: [guard, test, types, films, secret-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
