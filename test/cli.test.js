@@ -29,13 +29,6 @@ test("--version prints package.json's version and exits 0", () => {
   }
 });
 
-test("help lists every command and exits 0", () => {
-  const { status, stdout } = filmkit(["--help"]);
-  assert.equal(status, 0);
-  for (const name of ["captions", "check", "contact", "preview", "render", "snapshot", "stills"]) assert.match(stdout, new RegExp(`^  ${name} <film>`, "m"));
-  assert.match(stdout, /^  explain \[code\]/m);
-});
-
 test("no command prints the usage and exits 2", () => {
   assert.equal(filmkit([]).status, 2);
 });

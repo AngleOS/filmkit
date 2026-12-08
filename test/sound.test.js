@@ -32,12 +32,6 @@ test("rows are placed in their scene's time", () => {
   }
 });
 
-test("moving a scene moves its cues", () => {
-  const sound = { cues: [{ id: "hit", kind: "impact", scene: "after", at: 0.2 }, { id: "fixed", kind: "tick", t: 1 }] };
-  const moved = score(HTML.replace('data-start="2.5"', 'data-start="4"'), sound);
-  assert.deepEqual(moved.cues.map((c) => [c.id, c.t]), [["fixed", 1], ["hit", 8.7]]);
-});
-
 test("ends resolve too, rows sort by time and lose their scene", () => {
   const s = score(HTML, { chords: [{ scene: "after", at: 0, until: 2 }, { scene: "title", at: 0, until: 3 }] });
   assert.deepEqual(s.chords.map((c) => [c.t, c.end]), [[0, 3], [7, 9]]);

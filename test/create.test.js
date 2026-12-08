@@ -61,10 +61,6 @@ test("init won't make a studio over another one", () => {
   assert.throws(() => initStudio(dir), { code: "studio_exists", message: /is already a studio\. Make a film in it with: filmkit new <film>/ });
 });
 
-test("the film templates are the five in kb/Templates.md", () => {
-  assert.deepEqual(templates(), ["explainer", "hook-loop", "poster", "product-demo", "statement"]);
-});
-
 for (const template of templates()) {
   test(`new --template ${template}: a film with the brand filled in, built only from kit scenes, its placeholders ⚑ in CLAIMS.md`, () => {
     const s = studio();

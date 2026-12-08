@@ -1,6 +1,6 @@
 // Every failure Filmkit reports, in one catalogue, so each says the same things the same way (kb/Experience.md § Copy
 // and tone): the thing, what's wrong, and the fix, as a command where there is one. `filmkit explain <code>` prints an
-// entry's `why`, and each entry's test asserts its message and its fix.
+// entry's `why`.
 // hyperframes.js imports this module too, so the pin is read only inside functions, never while this module loads.
 import { HYPERFRAMES } from "./hyperframes.js";
 

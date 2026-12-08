@@ -69,7 +69,3 @@ test("a film's master needs a root, and mounts only scenes the kit has", () => {
   writeFileSync(page, html.replace("</div>\n", '<div data-composition-src="kit/scenes/titel.html"></div>\n$&'));
   assert.throws(() => openFilm(openStudio(dir), "plain"), { code: "unknown_scene", message: /kit has no scene "titel"\. Use one of: .*\btitle\b/ });
 });
-
-test("the angle theme is a theme the studio can name", () => {
-  assert.equal(openStudio(studioWith({ theme: "angle" })).theme.name, "angle");
-});

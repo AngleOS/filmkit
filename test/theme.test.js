@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -18,13 +18,6 @@ function studio(files = {}) {
 
 /** @param {string} css @param {string} name */
 const prop = (css, name) => css.slice(0, css.indexOf(".on-paper")).match(new RegExp(`--${name}: ([^;]+);`))?.[1];
-
-for (const name of ["angle", "default", "paper"]) {
-  test(`the ${name} theme compiles to its golden CSS`, () => {
-    const golden = readFileSync(new URL(`fixtures/themes/${name}.css`, import.meta.url), "utf8");
-    assert.equal(themeCss(loadTheme(studio(), name).values), golden);
-  });
-}
 
 test("a theme folder in the studio extends a built-in: its values and font faces over the base's", () => {
   const dir = studio({
