@@ -1,16 +1,19 @@
 // `npm run angle-theme -- <@angleos/brand package> [theme folder] [site folder]`: writes the Angle theme's and site's
 // brand from Angle's brand package (AngleOS/design D-004, D-007): the logo SVGs, the Geist fonts, the palette in
 // theme.json, tokens.css and site/src/app/globals.css, the marks' path data in brand.js and site/src/lib/angle-brand.ts,
-// and the site favicon. The rest of those files is filmkit's own and stays as written. A test fails when the committed
-// theme or site brand files differ from what this writes.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// the site favicon, and the release it came from in .brand-version. The rest of those files is filmkit's own and stays
+// as written. The package is a brand-v* release, unpacked (its tarball's package/), or a design checkout's
+// packages/brand: the brand package is private and this repo is public, so it's never vendored here
+// (D-20261208-50-delegated). A test fails when the committed theme or site brand files differ from what this writes
+// from the version's public-subset fixture, and test/brand-copies.test.js when the brand turns up anywhere else.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyEdits, modify, parse } from "jsonc-parser";
 
 const THEME = fileURLToPath(new URL("../themes/angle", import.meta.url));
 const SITE = fileURLToPath(new URL("../site", import.meta.url));
-const FIXTURE = fileURLToPath(new URL("../test/fixtures/angle-brand", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("../test/fixtures", import.meta.url));
 
 // The theme's colours that are the brand's, by palette name; the rest (text, code) are the Angle app's tokens.
 const COLOURS = [
@@ -76,14 +79,20 @@ function region(text, name, body) {
 }
 
 /**
- * Writes the brand into the theme folder (and optionally the site and public-only test fixture) from the brand
- * package's marks (lib/marks.js), tokens (dist/tokens/angle.tokens.json) and fonts (fonts/).
+ * Writes the brand into the theme folder (and optionally the site, and the public-subset test fixture into
+ * `<fixtures>/angle-brand-<version>`) from the brand package's version (package.json), marks (lib/marks.js), tokens
+ * (dist/tokens/angle.tokens.json) and fonts (fonts/).
  * @param {string} pkg the @angleos/brand package's folder
- * @param {string | { theme?: string | null, site?: string | null, fixture?: string | null }} [target]
+ * @param {string | { theme?: string | null, site?: string | null, fixtures?: string | null }} [target]
  */
 export async function angleTheme(pkg, target = THEME) {
-  const { theme, site, fixture } =
-    typeof target === "string" ? { theme: target, site: null, fixture: null } : target;
+  const { theme, site, fixtures } =
+    typeof target === "string" ? { theme: target, site: null, fixtures: null } : target;
+  const meta = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
+  if (meta.name !== "@angleos/brand" || typeof meta.version !== "string") {
+    throw new Error(`angle-theme: ${pkg} is not an @angleos/brand package (its package.json names ${meta.name}@${meta.version})`);
+  }
+  const { version } = meta;
   const { ICON_PATHS: icon, WORD_PATHS: word } = await import(pathToFileURL(resolve(pkg, "lib/marks.js")).href);
   const tokens = JSON.parse(readFileSync(join(pkg, "dist/tokens/angle.tokens.json"), "utf8"));
   /** @param {string} name */
@@ -150,6 +159,7 @@ export async function angleTheme(pkg, target = THEME) {
     ].join("\n");
     const brandFile = join(theme, "brand.js");
     writeFileSync(brandFile, region(readFileSync(brandFile, "utf8"), "marks", marks));
+    writeFileSync(join(theme, ".brand-version"), `@angleos/brand ${version}\n`);
   }
 
   if (site) {
@@ -191,11 +201,12 @@ export async function angleTheme(pkg, target = THEME) {
     );
   }
 
-  // Keep the public-only test fixture in step when regenerating from a real @angleos/brand checkout (D-007): only
-  // the flat palette, night colourway, and mark paths already published in themes/angle/ — never private source.
+  // The test fixture is only what the theme already publishes (the flat palette, the night colourway and the mark
+  // paths), never the package's private source or assets, under its version so the committed theme names its input.
+  // Writing it from a fixture (the tests do) leaves the fixtures alone.
+  const fixture = fixtures && join(fixtures, `angle-brand-${version}`);
   if (fixture && resolve(pkg) !== resolve(fixture)) {
-    const pkgMeta = existsSync(join(pkg, "package.json")) ? JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")) : {};
-    const version = typeof pkgMeta.version === "string" ? pkgMeta.version : "0.0.0";
+    for (const old of readdirSync(fixtures)) if (old.startsWith("angle-brand-")) rmSync(join(fixtures, old), { recursive: true });
     mkdirSync(join(fixture, "lib"), { recursive: true });
     mkdirSync(join(fixture, "dist/tokens"), { recursive: true });
     writeFileSync(
@@ -232,8 +243,8 @@ export async function angleTheme(pkg, target = THEME) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [pkg, theme, site] = process.argv.slice(2);
   if (!pkg) {
-    console.error("usage: npm run angle-theme -- <@angleos/brand package folder> [theme folder] [site folder]");
+    console.error("usage: npm run angle-theme -- <@angleos/brand package folder: an unpacked brand-v* release or design's packages/brand> [theme folder] [site folder]");
     process.exit(1);
   }
-  await angleTheme(pkg, theme ? { theme, site: site ?? null } : { theme: THEME, site: SITE, fixture: FIXTURE });
+  await angleTheme(pkg, theme ? { theme, site: site ?? null } : { theme: THEME, site: SITE, fixtures: FIXTURES });
 }
