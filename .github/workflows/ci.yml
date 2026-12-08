@@ -90,7 +90,7 @@ jobs:
         run: |
           studio=$(mktemp -d)/acme
           node src/cli/index.js init "$studio" --name Acme
-          quickstart=$(grep -o -- '--template [a-z-]*' README.md | head -1 | cut -d' ' -f2)
+          quickstart=$(sed -n '/<!-- quickstart -->/,/^```$/p' README.md | grep -o -- '--template [a-z-]*' | head -1 | cut -d' ' -f2)
           failed=0
           for template in templates/*/index.html; do
             name=$(basename "$(dirname "$template")")
