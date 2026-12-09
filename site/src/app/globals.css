@@ -1,12 +1,10 @@
 @import "tailwindcss";
+/* Angle's palette: Night, Castleton and Pear, which npm install at the repo's root builds from @angleos/brand
+   (scripts/angle-theme.js). */
+@import "./angle-palette.css";
 
-/* Angle's palette (@angleos/brand, via scripts/angle-theme.js) and Geist. Night is the ground, Pear the one accent per line. */
+/* The site's own surfaces and Geist. Night is the ground, Pear the one accent per line. */
 @theme {
-  /* angle-theme: palette */
-  --color-night: #07120f;
-  --color-castleton: #145237;
-  --color-pear: #e3ef26;
-  /* angle-theme: end */
   --color-night-2: #0b1916;
   --color-line: #1c3a2d;
   --color-ink: #eef3ec;

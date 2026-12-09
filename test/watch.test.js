@@ -28,6 +28,7 @@ test("the film, the kit and the theme are watched where assemble() puts them", (
   assert.deepEqual(sources(studio, film), [
     { dir: film.dir, to: "" },
     { dir: join(PACKAGE, "kit"), to: "kit" },
+    { dir: join(PACKAGE, "themes", "angle", "brand"), to: join("kit", "theme") },
     { dir: join(PACKAGE, "themes", "angle"), to: join("kit", "theme") },
     { dir: join(PACKAGE, "themes", "default"), to: join("kit", "theme") },
   ]);

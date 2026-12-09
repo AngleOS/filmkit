@@ -17,7 +17,10 @@ function loadBrand() {
   };
   const document = { createElementNS: (/** @type {string} */ _ns, /** @type {string} */ tag) => element(tag) };
   const window = /** @type {any} */ ({ AL: { W: 1920, H: 1080, mode: "L" } });
-  vm.runInNewContext(readFileSync(new URL("../themes/angle/brand.js", import.meta.url), "utf8"), { window, document });
+  // The brand layer's brand.js runs first, as the build joins them: it gives the theme's KB.angleMarks.
+  for (const file of ["../themes/angle/brand/brand.js", "../themes/angle/brand.js"]) {
+    vm.runInNewContext(readFileSync(new URL(file, import.meta.url), "utf8"), { window, document });
+  }
   return { KB: window.KB, element };
 }
 

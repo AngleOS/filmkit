@@ -8,3 +8,8 @@ renders/
 *.wav
 *.m4a
 .claude/skills/
+# Built from @angleos/brand by scripts/angle-theme.js (npm install runs it): never committed.
+/themes/angle/brand/
+/site/src/app/icon.svg
+/site/src/app/angle-palette.css
+/site/src/lib/angle-brand.ts

@@ -4,13 +4,16 @@ name: site
 # pages (projects#947), and Lighthouse (mobile) asserted at 0.95+ for performance, best practices and SEO and 1.0 for
 # accessibility (site/lighthouserc.json). On master it deploys to GitHub Pages at https://filmkit.anglehq.net/ (the
 # custom domain is set on the repo's Pages settings, and public/CNAME carries it in the artifact). GitHub-hosted
-# runners, as in ci.yml: the repo is public (filmkit#162). Lighthouse uses the image's Chrome.
+# runners, as in ci.yml: the repo is public (filmkit#162). Lighthouse uses the image's Chrome. The Angle brand files the
+# site imports (src/app/icon.svg and angle-palette.css, src/lib/angle-brand.ts) are gitignored: the root's npm ci builds
+# them from @angleos/brand (its prepare script, scripts/angle-theme.js), so a brand release reaches the site through
+# package-lock.json.
 on:
   pull_request:
-    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py']
+    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'package-lock.json', '.npmrc']
   push:
     branches: [master]
-    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py']
+    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'package-lock.json', '.npmrc']
   workflow_dispatch:
 
 concurrency:
@@ -32,6 +35,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+      - run: npm ci
+        working-directory: .
       # Node 25+ ships without corepack: install the pnpm package.json pins.
       - run: npm install -g pnpm@10.27.0
       - run: pnpm install --frozen-lockfile
@@ -71,6 +77,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          cache: npm
+      - run: npm ci
+        working-directory: .
       - run: npm install -g pnpm@10.27.0
       - run: pnpm install --frozen-lockfile
       - name: Build for Pages (filmkit.anglehq.net, served at the root)

@@ -1,17 +1,8 @@
 /* The Angle app's colour tokens (dark, and .paper for its light theme), as synced from AngleOS/angle-ai apps/web on
-   2026-11-12. The brand's own colours are its palette, which scripts/angle-theme.js writes from @angleos/brand into the
-   block below, so a change to the brand reaches every token that is one of them. */
-
-/* angle-theme: palette */
-:root {
-  --angle-pear: #e3ef26;
-  --angle-castleton: #145237;
-  --angle-night: #07120f;
-  --angle-jet: #2c2c2c;
-  --angle-silver: #c8c8c8;
-  --angle-white: #ffffff;
-}
-/* angle-theme: end */
+   2026-11-12. The brand's own colours are its palette, --angle-*: palette.css, which npm install builds from
+   @angleos/brand into the brand layer (brand/, copied beside this file in a build), so a change to the brand reaches
+   every token that is one of them. */
+@import url("palette.css");
 
 :root {
   color-scheme: dark;

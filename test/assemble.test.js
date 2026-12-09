@@ -35,6 +35,14 @@ test("the kit, GSAP and the theme are copied in, never linked", () => {
   }
 });
 
+test("a theme folder that holds its own base is copied once: angle's brand layer lands in kit/theme/ itself", () => {
+  const { studio, film } = hook();
+  assert.deepEqual(studio.theme.dirs.map((d) => d.split("/").slice(-2).join("/")), ["angle/brand", "themes/angle", "themes/default"]);
+  const out = assemble(studio, film, "16x9");
+  for (const file of ["logo/angle-icon.svg", "fonts/Geist-Regular.woff2", "palette.css", "tokens.css"]) assert.ok(existsSync(join(out, "kit/theme", file)), file);
+  assert.equal(existsSync(join(out, "kit/theme/brand")), false);
+});
+
 test("the film's built sound is copied in and mounted; kit/sound/ stays out", () => {
   const { studio, film } = hook();
   mkdirSync(join(studio.dir, "build", "hook"), { recursive: true });
