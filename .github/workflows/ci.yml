@@ -140,11 +140,24 @@ jobs:
           tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
           "$tmp/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="$BASE..$HEAD" .
 
+  # The hub's copy lint (projects#947) on what users read in the repo: the README and docs/. It fails the words and
+  # sentence shapes that read as AI-made (the hub's no-slop skill); .github/scripts/slop-lint.py is the hub's
+  # bin/slop-lint, kept identical by `pj forms`. The built site is linted in site.yml, after its build. A justified
+  # exception carries `<!-- slop-lint: allow <reason> -->` on its line.
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/slop-lint.py README.md docs
+
   # The one check a ruleset requires: green when every job above succeeded, red otherwise. PRs only (nothing gates a
   # push), and `!cancelled()` rather than `always()`: a run superseded by a newer push needs no verdict.
   ci-ok:
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: [guard, test, types, films, secret-scan]
+    needs: [guard, test, types, films, copy, secret-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

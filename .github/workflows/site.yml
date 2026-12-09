@@ -1,16 +1,16 @@
 name: site
 
-# The marketing one-pager (site/): lint, types, tests with axe, the static build, and Lighthouse (mobile) asserted at
-# 0.95+ for performance, best practices and SEO and 1.0 for accessibility (site/lighthouserc.json). On master it deploys
-# to GitHub Pages at https://filmkit.anglehq.net/ (the custom domain is set on the repo's Pages settings, and
-# public/CNAME carries it in the artifact). GitHub-hosted runners, as in ci.yml: the repo is public (filmkit#162).
-# Lighthouse uses the image's Chrome.
+# The marketing one-pager (site/): lint, types, tests with axe, the static build, the hub's copy lint on the built
+# pages (projects#947), and Lighthouse (mobile) asserted at 0.95+ for performance, best practices and SEO and 1.0 for
+# accessibility (site/lighthouserc.json). On master it deploys to GitHub Pages at https://filmkit.anglehq.net/ (the
+# custom domain is set on the repo's Pages settings, and public/CNAME carries it in the artifact). GitHub-hosted
+# runners, as in ci.yml: the repo is public (filmkit#162). Lighthouse uses the image's Chrome.
 on:
   pull_request:
-    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml']
+    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py']
   push:
     branches: [master]
-    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml']
+    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py']
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +39,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # What a visitor reads, alt text and meta included: the exported pages, not the RSC payloads (.txt) beside them.
+      - name: slop-lint (the built pages)
+        run: find out -name '*.html' -not -path 'out/_next/*' -print0 | xargs -0 python3 ../.github/scripts/slop-lint.py
       - name: Lighthouse, mobile (performance, best practices, SEO >= 0.95; accessibility 1.0)
         env:
           LH_PERF_WARN_ONLY: "1"   # a hosted runner's CPU varies run to run: performance recorded, not asserted
