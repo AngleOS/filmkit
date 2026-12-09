@@ -8,9 +8,9 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [brand: Angle Filmkit — the angle theme, the README hero, trademarks](https://github.com/AngleOS/filmkit/pull/16) `filmkit#16`
 - [site: the Angle Filmkit one-pager on GitHub Pages](https://github.com/AngleOS/filmkit/pull/26) `filmkit#26`
 - [site: ship the example loops](https://github.com/AngleOS/filmkit/pull/49) `filmkit#49`
-- [Weekly dependency / CVE review (2026-W48)](https://github.com/AngleOS/filmkit/issues/151) `filmkit#151`
 - [Weekly dependency / CVE review (2026-W49)](https://github.com/AngleOS/filmkit/issues/153) `filmkit#153`
 - [fix master: deploy](https://github.com/AngleOS/filmkit/issues/156) `filmkit#156`
 - [CI renders the sound test; scan scenes for selector strings passed to kit helpers](https://github.com/AngleOS/filmkit/issues/160) `filmkit#160` · Low
 - [Monthly instruction-file lint (2026-12)](https://github.com/AngleOS/filmkit/issues/161) `filmkit#161`
 - [CI: GitHub-hosted runners for the public repo; close self-hosted runners to public repos](https://github.com/AngleOS/filmkit/issues/162) `filmkit#162` · High
+- [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/165) `filmkit#165`
