@@ -7,9 +7,9 @@
 | Clack prompts | npm dependency `@clack/prompts` (1.9.0), the questions `filmkit setup` asks in a terminal | MIT | https://github.com/bombshell-dev/clack |
 | sound-sheet.mjs | `kit/sound/vendor/sound-sheet.mjs`, with its `LICENSE` | MIT | https://github.com/AgentsORG/design-engineering |
 | Launch-video research notes | `skills/filmkit/references/research/` | MIT | AgentsORG/design-engineering |
-| Geist, Geist Mono | `themes/angle/fonts/` (with `OFL.txt`), which `default` and `paper` use | SIL OFL 1.1 | https://github.com/vercel/geist-font |
+| Geist, Geist Mono | `themes/angle/brand/fonts/` (with `OFL.txt`; built from `@angleos/brand` on install), which `default` and `paper` use | SIL OFL 1.1 | https://github.com/vercel/geist-font |
 | lucide icons | `kit/icons.js`, a subset taken from lucide-react 1.61 (licence in `kit/LICENSE-lucide.txt`); the plus and arrow-up paths in `kit/scenes/composer.html` | ISC | https://lucide.dev |
 
 Each vendored file keeps its upstream header. Add a row here when you vendor anything.
 
-The Angle name, logo, mark, wordmark and brand lines (`themes/angle/logo/`, `themes/angle/brand.js`, `brand/`) are Angle's trademarks: see `TRADEMARKS.md`.
+The Angle name, logo, mark, wordmark and brand lines (`themes/angle/brand/`, `themes/angle/brand.js`, `brand/`) are Angle's trademarks: see `TRADEMARKS.md`.

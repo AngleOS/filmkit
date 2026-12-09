@@ -29,6 +29,8 @@ jobs:
         run: |
           version=$(node -p 'require("./package.json").version')
           [ "$TAG" = "v$version" ] || { echo "::error::tag $TAG, but package.json's version is $version"; exit 1; }
+      # npm ci's prepare script (and npm publish's) builds the Angle theme's brand layer, themes/angle/brand/, from
+      # @angleos/brand: gitignored, but in the package (files: themes/).
       - run: npm ci
       - run: npm test
       - run: npm publish --access public

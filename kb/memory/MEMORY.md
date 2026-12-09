@@ -11,4 +11,4 @@
 - [Scene fonts before layout](scene-fonts-before-layout.md) — A HyperFrames scene's script runs before the theme's web fonts load, so text measured there (canvas measureText) gets the fallback face's width
 - [Gif from render](gif-from-render.md) — A GIF made from a filmkit MP4 renders every frame anew (the MP4's noise), so a mostly still film comes out megabytes; mpdecimate first, and -final_delay to keep the last hold
 - [Site glob override](site-glob-override.md) — site/package.json overrides rimraf 3's glob to 14 so @lhci/cli's chrome-launcher stops pulling the flagged glob 7; drop it when @lhci/cli leaves chrome-launcher 0.13
-- [Angle theme generated](angle-theme-generated.md) — themes/angle and site's Angle brand files (logos, Geist fonts, palette, lockup marks, favicon) are written by scripts/angle-theme.js from @angleos/brand; edit the brand, not those parts
+- [Angle theme generated](angle-theme-generated.md) — themes/angle/brand/ and site's Angle brand files (logos, Geist fonts, palette, lockup marks, favicon) are built by npm install from the @angleos/brand devDependency (scripts/angle-theme.js) and gitignored; edit the brand, never commit them

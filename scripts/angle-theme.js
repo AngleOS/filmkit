@@ -1,19 +1,31 @@
-// `npm run angle-theme -- <@angleos/brand package> [theme folder] [site folder]`: writes the Angle theme's and site's
-// brand from Angle's brand package (AngleOS/design D-004, D-007): the logo SVGs, the Geist fonts, the palette in
-// theme.json, tokens.css and site/src/app/globals.css, the marks' path data in brand.js and site/src/lib/angle-brand.ts,
-// the site favicon, and the release it came from in .brand-version. The rest of those files is filmkit's own and stays
-// as written. The package is a brand-v* release, unpacked (its tarball's package/), or a design checkout's
-// packages/brand: the brand package is private and this repo is public, so it's never vendored here
-// (D-20261208-50-delegated). A test fails when the committed theme or site brand files differ from what this writes
-// from the version's public-subset fixture, and test/brand-copies.test.js when the brand turns up anywhere else.
+// `npm run angle-theme -- [@angleos/brand package] [theme folder] [site folder]`: builds the Angle theme's and site's
+// brand from Angle's brand package (AngleOS/design D-004, D-007), the `@angleos/brand` devDependency unless another
+// package folder is named. `npm install` runs it (the prepare script), so a checkout, CI, the site's build and
+// `npm publish` all have it; what it writes is gitignored, never committed (D-20261209-angle-theme-from-npm):
+// - the theme's base layer, the folder its theme.json extends (themes/angle/brand/): a theme.json with the brand's
+//   colours, the logo SVGs and Geist fonts the theme.json names, palette.css (which tokens.css imports) and a brand.js
+//   giving the theme's own brand.js the marks' path data as KB.angleMarks;
+// - the site's favicon (src/app/icon.svg), its palette (src/app/angle-palette.css, which globals.css imports) and its
+//   marks and colours (src/lib/angle-brand.ts).
+// Everything else in those folders is filmkit's own. test/brand-copies.test.js fails when the brand turns up in a
+// tracked file.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyEdits, modify, parse } from "jsonc-parser";
+import { parse } from "jsonc-parser";
 
 const THEME = fileURLToPath(new URL("../themes/angle", import.meta.url));
 const SITE = fileURLToPath(new URL("../site", import.meta.url));
-const FIXTURES = fileURLToPath(new URL("../test/fixtures", import.meta.url));
+
+/** The installed @angleos/brand's folder. */
+export function installedBrand() {
+  try {
+    return dirname(createRequire(import.meta.url).resolve("@angleos/brand/package.json"));
+  } catch {
+    throw new Error("angle-theme: @angleos/brand isn't installed: run npm install (.npmrc names its registry)");
+  }
+}
 
 // The theme's colours that are the brand's, by palette name; the rest (text, code) are the Angle app's tokens.
 const COLOURS = [
@@ -67,27 +79,19 @@ const viewBox = (paths) => {
 const svg = (paths, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox(paths)}" role="img" aria-label="Angle"><title>Angle</title>${body}</svg>\n`;
 
-/**
- * Replaces the lines between a file's `angle-theme: <name>` and `angle-theme: end` markers.
- * @param {string} text @param {string} name @param {string} body
- */
-function region(text, name, body) {
-  const lines = text.split("\n"), start = lines.findIndex((l) => l.includes(`angle-theme: ${name}`));
-  const end = lines.findIndex((l, i) => i > start && l.includes("angle-theme: end"));
-  if (start < 0 || end < 0) throw new Error(`angle-theme: no "angle-theme: ${name}" … "angle-theme: end" block`);
-  return [...lines.slice(0, start + 1), body, ...lines.slice(end)].join("\n");
+/** @param {Record<string, any>} into @param {string[]} path @param {string} value */
+function set(into, path, value) {
+  const last = /** @type {string} */ (path.at(-1));
+  path.slice(0, -1).reduce((o, k) => (o[k] ??= {}), into)[last] = value;
 }
 
 /**
- * Writes the brand into the theme folder (and optionally the site, and the public-subset test fixture into
- * `<fixtures>/angle-brand-<version>`) from the brand package's version (package.json), marks (lib/marks.js), tokens
- * (dist/tokens/angle.tokens.json) and fonts (fonts/).
- * @param {string} pkg the @angleos/brand package's folder
- * @param {string | { theme?: string | null, site?: string | null, fixtures?: string | null }} [target]
+ * Writes the brand from the brand package's version (package.json), marks (lib/marks.js), tokens
+ * (dist/tokens/angle.tokens.json) and fonts (fonts/) into the theme's base layer and the site's generated files.
+ * @param {string} [pkg] the @angleos/brand package's folder
+ * @param {{ theme?: string | null, site?: string | null }} [target] the theme folder and the site, either skipped when null
  */
-export async function angleTheme(pkg, target = THEME) {
-  const { theme, site, fixtures } =
-    typeof target === "string" ? { theme: target, site: null, fixtures: null } : target;
+export async function angleTheme(pkg = installedBrand(), { theme = THEME, site = SITE } = {}) {
   const meta = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
   if (meta.name !== "@angleos/brand" || typeof meta.version !== "string") {
     throw new Error(`angle-theme: ${pkg} is not an @angleos/brand package (its package.json names ${meta.name}@${meta.version})`);
@@ -115,14 +119,24 @@ export async function angleTheme(pkg, target = THEME) {
   const light = { mark: colour("night"), word: colour("night") }, night = colourway("night");
   const palette = Object.keys(tokens.color).filter((k) => typeof tokens.color[k].$value === "string");
   const iconSvg = svg(icon, part(icon, night.mark));
+  const from = `@angleos/brand ${version}, written by scripts/angle-theme.js`;
 
   if (theme) {
-    const jsonFile = join(theme, "theme.json");
-    let json = readFileSync(jsonFile, "utf8");
-    for (const [path, name] of COLOURS) json = applyEdits(json, modify(json, path, colour(name).toLowerCase(), {}));
-    writeFileSync(jsonFile, json);
-    const { logo, fonts } = parse(json);
+    const own = parse(readFileSync(join(theme, "theme.json"), "utf8"));
+    if (typeof own.extends !== "string" || !own.extends.startsWith("./")) {
+      throw new Error(`angle-theme: ${join(theme, "theme.json")} should extend its brand layer, a folder of its own such as "./brand"`);
+    }
+    // Written whole each time, so nothing an older release wrote stays behind.
+    const out = resolve(theme, own.extends);
+    rmSync(out, { recursive: true, force: true });
+    mkdirSync(out, { recursive: true });
 
+    /** @type {Record<string, any>} */
+    const values = { description: `Angle's brand from ${from}: the base layer of the theme beside it. Don't edit.` };
+    for (const [path, name] of COLOURS) set(values, path, colour(name).toLowerCase());
+    writeFileSync(join(out, "theme.json"), `${JSON.stringify(values, null, 2)}\n`);
+
+    const { logo, fonts } = own;
     const files = {
       [logo.mark]: iconSvg,
       [logo.onDark]: svg([...icon, ...word], part(icon, night.mark) + part(word, night.word)),
@@ -130,11 +144,11 @@ export async function angleTheme(pkg, target = THEME) {
       [logo.wordmark]: svg(word, part(word, "currentColor")),
     };
     for (const [file, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(theme, file)), { recursive: true });
-      writeFileSync(join(theme, file), text);
+      mkdirSync(dirname(join(out, file)), { recursive: true });
+      writeFileSync(join(out, file), text);
     }
 
-    const fontDir = join(theme, fonts.dir ?? "fonts"), families = readdirSync(join(pkg, "fonts"));
+    const fontDir = join(out, fonts.dir ?? "fonts"), families = readdirSync(join(pkg, "fonts"));
     mkdirSync(fontDir, { recursive: true });
     for (const { file } of fonts.faces) {
       const family = families.find((f) => existsSync(join(pkg, "fonts", f, file)));
@@ -143,23 +157,30 @@ export async function angleTheme(pkg, target = THEME) {
       copyFileSync(join(pkg, "fonts", family, "OFL.txt"), join(fontDir, "OFL.txt"));
     }
 
-    const tokensFile = join(theme, "tokens.css");
     const css = palette.map((k) => `  --angle-${k}: ${colour(k).toLowerCase()};`).join("\n");
-    writeFileSync(tokensFile, region(readFileSync(tokensFile, "utf8"), "palette", `:root {\n${css}\n}`));
+    writeFileSync(join(out, "palette.css"), `/* Angle's palette from ${from}. Don't edit. */\n:root {\n${css}\n}\n`);
 
-    // brand.js moves the icon's two pieces apart, so it takes them as two paths. A moveto with nothing after it draws
-    // nothing.
+    // The theme's brand.js moves the icon's two pieces apart, so it takes them as two paths. A moveto with nothing
+    // after it draws nothing.
     const pieces = icon.flatMap((/** @type {string} */ d) => d.split(/(?=M )/).map((s) => s.trim()).filter((s) => /[LCZ]/.test(s)));
     if (pieces.length !== 2) throw new Error(`angle-theme: the icon has ${pieces.length} pieces, brand.js's lockup animates 2`);
     const all = box([...icon, ...word]);
-    const marks = [
-      `  const MARK = ${JSON.stringify(pieces, null, 4).replace(/\n\]$/, "\n  ]")};`,
-      `  const WORD = ${JSON.stringify(word, null, 4).replace(/\n\]$/, "\n  ]")};`,
-      `  const BOX = { x: ${all.x}, y: ${all.y}, w: ${all.w}, h: ${all.h}, mark: ${box(icon).w} };`,
-    ].join("\n");
-    const brandFile = join(theme, "brand.js");
-    writeFileSync(brandFile, region(readFileSync(brandFile, "utf8"), "marks", marks));
-    writeFileSync(join(theme, ".brand-version"), `@angleos/brand ${version}\n`);
+    writeFileSync(
+      join(out, "brand.js"),
+      [
+        `// Angle's marks from ${from}, for the lockup the theme's own brand.js draws: the icon's two pieces, the`,
+        "// wordmark's letters, and the lockup's box in the marks' own units (`mark` is the icon's width). Don't edit.",
+        "window.KB = {",
+        "  ...window.KB,",
+        "  angleMarks: {",
+        `    mark: ${JSON.stringify(pieces, null, 6).replace(/\n\]$/, "\n    ]")},`,
+        `    word: ${JSON.stringify(word, null, 6).replace(/\n\]$/, "\n    ]")},`,
+        `    box: { x: ${all.x}, y: ${all.y}, w: ${all.w}, h: ${all.h}, mark: ${box(icon).w} },`,
+        "  },",
+        "};",
+        "",
+      ].join("\n"),
+    );
   }
 
   if (site) {
@@ -167,9 +188,8 @@ export async function angleTheme(pkg, target = THEME) {
     mkdirSync(dirname(siteIcon), { recursive: true });
     writeFileSync(siteIcon, iconSvg);
 
-    const globalsFile = join(site, "src/app/globals.css");
     const siteCss = SITE_COLOURS.map(([prop, name]) => `  ${prop}: ${colour(name).toLowerCase()};`).join("\n");
-    writeFileSync(globalsFile, region(readFileSync(globalsFile, "utf8"), "palette", siteCss));
+    writeFileSync(join(site, "src/app/angle-palette.css"), `/* Angle's palette from ${from}. Don't edit. */\n@theme {\n${siteCss}\n}\n`);
 
     const colorsTs = palette
       .map((k) => `  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${JSON.stringify(colour(k).toLowerCase())},`)
@@ -181,7 +201,7 @@ export async function angleTheme(pkg, target = THEME) {
     writeFileSync(
       siteBrand,
       [
-        "// Generated by scripts/angle-theme.js from @angleos/brand; do not edit.",
+        `// Angle's marks and colours from ${from}. Don't edit.`,
         "export const BRAND_COLORS = {",
         colorsTs,
         "} as const;",
@@ -200,51 +220,14 @@ export async function angleTheme(pkg, target = THEME) {
       ].join("\n"),
     );
   }
-
-  // The test fixture is only what the theme already publishes (the flat palette, the night colourway and the mark
-  // paths), never the package's private source or assets, under its version so the committed theme names its input.
-  // Writing it from a fixture (the tests do) leaves the fixtures alone.
-  const fixture = fixtures && join(fixtures, `angle-brand-${version}`);
-  if (fixture && resolve(pkg) !== resolve(fixture)) {
-    for (const old of readdirSync(fixtures)) if (old.startsWith("angle-brand-")) rmSync(join(fixtures, old), { recursive: true });
-    mkdirSync(join(fixture, "lib"), { recursive: true });
-    mkdirSync(join(fixture, "dist/tokens"), { recursive: true });
-    writeFileSync(
-      join(fixture, "package.json"),
-      `${JSON.stringify({ name: "@angleos/brand", version, private: true, type: "module" }, null, 2)}\n`,
-    );
-    writeFileSync(
-      join(fixture, "lib/marks.js"),
-      [
-        `// The marks as @angleos/brand ${version} ships them in lib/marks.js: what scripts/angle-theme.js reads, nothing more.`,
-        `export const ICON_PATHS = ${JSON.stringify(icon, null, 2)};`,
-        `export const WORD_PATHS = ${JSON.stringify(word, null, 2)};`,
-        "",
-      ].join("\n"),
-    );
-    const nightTokens = tokens.colourway.night;
-    const publicTokens = {
-      color: Object.fromEntries(palette.map((k) => [k, { $type: "color", $value: tokens.color[k].$value }])),
-      colourway: {
-        night: {
-          $description: nightTokens.$description ?? "the default",
-          ...Object.fromEntries(
-            ["ground", "mark", "word", "line"]
-              .filter((k) => nightTokens[k]?.$value)
-              .map((k) => [k, { $type: "color", $value: nightTokens[k].$value }]),
-          ),
-        },
-      },
-    };
-    writeFileSync(join(fixture, "dist/tokens/angle.tokens.json"), `${JSON.stringify(publicTokens, null, 2)}\n`);
-  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [pkg, theme, site] = process.argv.slice(2);
-  if (!pkg) {
-    console.error("usage: npm run angle-theme -- <@angleos/brand package folder: an unpacked brand-v* release or design's packages/brand> [theme folder] [site folder]");
+  try {
+    await angleTheme(pkg || undefined, theme ? { theme, site: site ?? null } : {});
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
     process.exit(1);
   }
-  await angleTheme(pkg, theme ? { theme, site: site ?? null } : { theme: THEME, site: SITE, fixtures: FIXTURES });
 }

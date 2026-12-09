@@ -1,16 +1,9 @@
 {
+  "extends": "./brand",
   "name": "angle",
   "label": "Angle",
-  "description": "Angle's brand: Night ground (ink), Castleton (accent-dark), Pear accent, Geist type, the brand lines and the ANGLE lockup. Angle Filmkit's own films and the example studio use it; the default theme shares its look with the studio's own logo.",
-  "grounds": {
-    "ink": "#07120f",
-    "accent-dark": "#145237",
-    "jet": "#2c2c2c",
-    "paper": "#ffffff"
-  },
-  "accent": "#e3ef26",
-  "accentOn": { "paper": "#145237" },
-  "text": { "ink": "#eef3ec", "muted": "#a9bdb2", "onPaper": "#07120f", "mutedOnPaper": "#56665e", "wordmark": "#ffffff" },
+  "description": "Angle's brand: Night ground (ink), Castleton (accent-dark), Pear accent, Geist type, the brand lines and the ANGLE lockup. Angle Filmkit's own films and the example studio use it; the default theme shares its look with the studio's own logo. The brand's colours, logo and fonts are its base layer, brand/, which npm install builds from @angleos/brand (scripts/angle-theme.js); this file is the rest.",
+  "text": { "ink": "#eef3ec", "muted": "#a9bdb2", "mutedOnPaper": "#56665e" },
   "code": { "keyword": "#ffc9c2", "string": "#cfe6ff", "title": "#e6d0ff", "number": "#bcdcff", "attr": "#ffd4a8" },
   "codeOn": { "paper": { "keyword": "#9a0d22", "string": "#0a3069", "title": "#5a2fa8", "number": "#034090", "attr": "#7a2e00" } },
   "fonts": {

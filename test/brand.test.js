@@ -102,7 +102,7 @@ test("brand writes the logo, brand/theme and filmkit.json's name and theme, and 
   assert.equal(readFileSync(join(dir, "filmkit.json"), "utf8"), '{\n  "name": "Acme Co",\n  "formats": ["16x9", "9x16", "1x1", "4x5"],\n  "theme": "brand/theme"\n}\n');
   const opened = openStudio(dir);
   assert.equal(opened.name, "Acme Co");
-  assert.deepEqual(opened.theme.dirs.map((d) => d.split("/").slice(-2).join("/")), ["themes/angle", "themes/default", "brand/theme"]);
+  assert.deepEqual(opened.theme.dirs.map((d) => d.split("/").slice(-2).join("/")), ["angle/brand", "themes/angle", "themes/default", "brand/theme"]);
   assert.equal(opened.theme.values.accent, "#ff5a1f");
   assert.equal(opened.theme.values.label, "Acme Co");
   assert.equal(opened.theme.mark, join(dir, "brand", "logo.svg"));

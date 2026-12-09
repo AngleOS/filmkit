@@ -1,6 +1,6 @@
 // Angle's theme brand: the lines motif and the ANGLE lockup, drawn into a scene's own <svg> so no scene repeats their
-// paths. The mark is split into its two pieces so they can meet. The paths are @angleos/brand's marks, which
-// scripts/angle-theme.js writes into the block below. Gradient and clip ids get a counter: a gradient in a scene the
+// paths. The mark is split into its two pieces so they can meet. The paths are @angleos/brand's marks, KB.angleMarks
+// from the brand layer's brand.js, which runs first (npm install builds it, scripts/angle-theme.js). Gradient and clip ids get a counter: a gradient in a scene the
 // runtime hides paints nothing, so two mounts must never share one. A theme's brand.js adds { motif, lockup, lockupBox } to window.KB; the kit's
 // motif, mark and endcard scenes call those, so the kit itself carries no brand (D-003, D-007). Colours come from
 // theme.css's --brand-mark, --brand-word and --brand-line, so they follow the ground (.on-paper) instead of being drawn
@@ -13,20 +13,7 @@
   let n = 0;
   // The icon's two pieces, the wordmark's letters, and the lockup's box in the marks' own units; `mark` is the icon's
   // width.
-  // angle-theme: marks
-  const MARK = [
-    "M 43.703125 49.117188 L 33.175781 59.648438 C 35.648438 59.65625 38.121094 59.667969 40.597656 59.679688 C 41.320312 59.683594 42.019531 59.398438 42.53125 58.882812 C 46.050781 55.363281 49.574219 51.839844 53.09375 48.320312 L 45.628906 48.320312 C 44.90625 48.320312 44.214844 48.605469 43.703125 49.117188",
-    "M 64.476562 59.648438 L 54.164062 59.648438 C 53.605469 59.648438 53.152344 59.191406 53.152344 58.628906 L 53.152344 48.320312 Z"
-  ];
-  const WORD = [
-    "M 74.773438 53.476562 L 73.070312 56.398438 L 76.46875 56.398438 Z M 73.847656 52.128906 L 75.703125 52.128906 L 80.167969 59.679688 L 78.257812 59.679688 L 77.125 57.761719 L 72.414062 57.761719 L 71.277344 59.679688 L 69.378906 59.679688 Z M 73.847656 52.128906",
-    "M 82.621094 52.128906 L 84.539062 52.128906 L 90.503906 57.964844 L 90.503906 52.128906 L 91.992188 52.128906 L 91.992188 59.679688 L 90.171875 59.679688 L 84.117188 53.746094 L 84.117188 59.679688 L 82.621094 59.679688 Z M 82.621094 52.128906",
-    "M 104.054688 59.679688 L 96.75 59.679688 C 95.457031 59.679688 94.734375 58.945312 94.734375 57.652344 L 94.734375 54.101562 C 94.734375 52.839844 95.433594 52.128906 96.695312 52.128906 L 104.054688 52.128906 L 104.054688 53.648438 L 97.160156 53.648438 C 96.546875 53.648438 96.234375 53.875 96.234375 54.492188 L 96.234375 57.328125 C 96.234375 57.941406 96.511719 58.167969 97.085938 58.167969 L 102.554688 58.167969 L 102.554688 56.703125 L 99.535156 56.703125 L 99.535156 55.191406 L 104.054688 55.191406 Z M 104.054688 59.679688",
-    "M 108.28125 58.160156 L 115.832031 58.160156 L 115.832031 59.679688 L 106.792969 59.679688 L 106.792969 52.128906 L 108.28125 52.128906 Z M 108.28125 58.160156",
-    "M 119.621094 58.160156 L 126.824219 58.160156 L 126.824219 59.679688 L 118.121094 59.679688 L 118.121094 52.128906 L 126.824219 52.128906 L 126.824219 53.648438 L 119.621094 53.648438 L 119.621094 55.140625 L 126.535156 55.140625 L 126.535156 56.660156 L 119.621094 56.660156 Z M 119.621094 58.160156"
-  ];
-  const BOX = { x: 33.1758, y: 48.3203, w: 93.6484, h: 11.3633, mark: 31.3008 };
-  // angle-theme: end
+  const { mark: MARK, word: WORD, box: BOX } = /** @type {any} */ (window).KB.angleMarks;
   /** @param {Element} parent @param {string} tag @param {Record<string, string | number>} attrs @returns {any} */
   const add = (parent, tag, attrs) => {
     const e = document.createElementNS(NS, tag);

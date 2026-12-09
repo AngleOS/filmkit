@@ -28,7 +28,9 @@ export function assemble(studio, film, format, out = buildDir(studio, film, form
   // kit/sound/ makes the sound in Node; the page only plays the result.
   cpSync(join(PACKAGE, "kit"), join(out, "kit"), { recursive: true, filter: (src) => src !== join(PACKAGE, "kit", "sound") });
   cpSync(GSAP, join(out, "kit", "vendor", "gsap.min.js"));
-  for (const dir of studio.theme.dirs) cpSync(dir, join(out, "kit", "theme"), { recursive: true });
+  // A folder can hold its own base (angle's brand/ layer): each layer is copied once, into kit/theme/ itself.
+  const { dirs } = studio.theme;
+  for (const dir of dirs) cpSync(dir, join(out, "kit", "theme"), { recursive: true, filter: (src) => src === dir || !dirs.includes(src) });
   compileTheme(studio, join(out, "kit", "theme"));
   for (const entry of readdirSync(film.dir)) {
     if (!OWN.has(entry)) cpSync(join(film.dir, entry), join(out, entry), { recursive: true });

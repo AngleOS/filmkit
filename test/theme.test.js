@@ -26,7 +26,7 @@ test("a theme folder in the studio extends a built-in: its values and font faces
   });
   const theme = loadTheme(dir, "brand/theme");
   assert.equal(theme.name, "brand/theme");
-  assert.deepEqual(theme.dirs.map((d) => d.split("/").slice(-2).join("/")), ["themes/angle", "brand/theme"]);
+  assert.deepEqual(theme.dirs.map((d) => d.split("/").slice(-2).join("/")), ["angle/brand", "themes/angle", "brand/theme"]);
   const css = themeCss(theme.values);
   assert.match(css, /^\/\* The Acme theme/);
   assert.equal(prop(css, "accent"), "#ff5a1f");
@@ -83,12 +83,12 @@ test("filmkit.json is checked against the schema", () => {
 
 test("default is angle's look with the studio's own logo, and paper its light variant", () => {
   const angle = loadTheme(studio(), "angle"), placeholder = loadTheme(studio(), "default");
-  assert.deepEqual(placeholder.dirs.map((d) => d.split("/").at(-1)), ["angle", "default"]);
+  assert.deepEqual(placeholder.dirs.map((d) => d.split("/").at(-1)), ["brand", "angle", "default"]);
   assert.equal(themeCss(placeholder.values).replace(/^.*\n/, ""), themeCss(angle.values).replace(/^.*\n/, ""));
   assert.match(placeholder.mark ?? "", /themes\/default\/logo\/logo\.svg$/);
   const own = studio({ "brand/logo.svg": "<svg/>" });
   assert.equal(loadTheme(own, "default").mark, join(own, "brand", "logo.svg"));
-  assert.deepEqual(loadTheme(own, "paper").dirs.map((d) => d.split("/").at(-1)), ["angle", "default", "paper"]);
+  assert.deepEqual(loadTheme(own, "paper").dirs.map((d) => d.split("/").at(-1)), ["brand", "angle", "default", "paper"]);
 });
 
 test("brand.js starts KB with the studio's name, its mark and the credit, then joins each folder's own, base first", () => {
