@@ -5,11 +5,15 @@ name: ci
 # pinned to a commit SHA (scripts/lint-workflows.js). GitHub-hosted runners only: the repo is public, so a fork's pull
 # request runs the fork's workflow, and on a self-hosted runner one approve click would run its code next to our caches
 # and networks (filmkit#162). Hosted minutes are free for a public repo.
+#
+# workflow_dispatch: agentd's landing chain re-runs master alone (its control run, projects#1065) before blaming a PR
+# for a failure outside its diff. A dispatched run runs what a push runs; agentd judges it on those jobs, not ci-ok.
 on:
   pull_request:
   push:
     branches: [master]
     paths-ignore: ['kb/**']
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
