@@ -7,13 +7,15 @@ name: site
 # runners, as in ci.yml: the repo is public (filmkit#162). Lighthouse uses the image's Chrome. The Angle brand files the
 # site imports (src/app/icon.svg and angle-palette.css, src/lib/angle-brand.ts) are gitignored: the root's npm ci builds
 # them from @angleos/brand (its prepare script, scripts/angle-theme.js), so a brand release reaches the site through
-# package-lock.json.
+# package-lock.json. UI coverage (AngleOS/design#89): how much of the site is @angleos/ui, to the job summary and the
+# `ui-coverage` artifact, failing below site/ui-coverage.baseline.json; on a PR the ui-coverage-comment job keeps one
+# comment listing the new elements outside @angleos/ui (scripts/ui-coverage-comment.js), which never fails the run.
 on:
   pull_request:
-    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'package-lock.json', '.npmrc']
+    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'scripts/ui-coverage-comment.js', 'package-lock.json', '.npmrc']
   push:
     branches: [master]
-    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'package-lock.json', '.npmrc']
+    paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'scripts/ui-coverage-comment.js', 'package-lock.json', '.npmrc']
   workflow_dispatch:
 
 concurrency:
@@ -30,8 +32,12 @@ jobs:
     defaults:
       run:
         working-directory: site
+    outputs:
+      ui-coverage: ${{ steps.ui-coverage.outputs.comment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2          # on a PR HEAD is the merge commit and HEAD^1 the base: UI coverage diffs against it
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -44,6 +50,29 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Before the build, so a failing build or Lighthouse never hides the list from the comment job.
+      - name: ui coverage
+        id: ui-coverage
+        run: |
+          args=(--json "$RUNNER_TEMP/ui-coverage.json")
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            args+=(--base HEAD^1 --comment "$RUNNER_TEMP/ui-coverage-comment.md")
+          fi
+          status=0
+          pnpm exec angleos-ui coverage "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || status=$?
+          if [ -s "$RUNNER_TEMP/ui-coverage-comment.md" ]; then
+            { echo 'comment<<UI_COVERAGE_EOF'; cat "$RUNNER_TEMP/ui-coverage-comment.md"; echo 'UI_COVERAGE_EOF'; } >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+      - if: ${{ !cancelled() && steps.ui-coverage.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # A full artifact quota must not fail the check: the artifact is a convenience.
+        continue-on-error: true
+        with:
+          name: ui-coverage
+          path: ${{ runner.temp }}/ui-coverage.json
+          retention-days: 3
+          if-no-files-found: ignore
       - run: pnpm build
       # What a visitor reads, alt text and meta included: the exported pages, not the RSC payloads (.txt) beside them.
       - name: slop-lint (the built pages)
@@ -56,6 +85,30 @@ jobs:
           pnpm start &
           timeout 60 sh -c "until curl -sf $SITE_ORIGIN/ > /dev/null; do sleep 1; done"
           pnpm lighthouse
+
+  # One comment on the PR listing the new elements outside @angleos/ui, edited in place on later pushes. Its own job,
+  # so the only write token never sits beside pnpm's packages. Never fails: a drop below the baseline fails the check
+  # job instead. A fork's PR gets a read-only token, and the script only warns.
+  ui-coverage-comment:
+    needs: [check]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.check.outputs.ui-coverage != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read          # a job's permissions replace the workflow's: checkout needs this
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - env:
+          COMMENT: ${{ needs.check.outputs.ui-coverage }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/ui-coverage-comment.js "$PR"
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
