@@ -1,7 +1,7 @@
-// .github/dependabot.yml against the committed .npmrc files. Dependabot's proxy lets an update job reach only the
-// default public registries and the ones declared under `registries:` and named by that update; a registry set only in
-// an .npmrc is refused ("egress not allowlisted"), and the npm jobs fail (filmkit#197). Read by indentation, as
-// test/ci-workflow.test.js reads ci.yml.
+// .github/dependabot.yml against the committed .npmrc files and Dependabot's config schema. Dependabot rejects the whole
+// file when a `registries:` entry lacks the credential its type requires (filmkit#201), so Angle's public registry, which
+// the .npmrc files use, is declared org-wide as an anonymous registry rather than here (filmkit#197). Read by
+// indentation, as test/ci-workflow.test.js reads ci.yml.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -10,12 +10,12 @@ const ROOT = new URL("..", import.meta.url);
 const CONFIG = readFileSync(new URL(".github/dependabot.yml", ROOT), "utf8").split("\n");
 
 /**
- * The lines of top-level block `name:`, up to the next top-level key.
+ * The lines of top-level block `name:`, up to the next top-level key; none when the file has no such block.
  * @param {string} name
  */
 function block(name) {
   const start = CONFIG.indexOf(`${name}:`);
-  assert.ok(start >= 0, `dependabot.yml has no top-level \`${name}:\``);
+  if (start < 0) return [];
   const end = CONFIG.findIndex((l, i) => i > start && /^[A-Za-z]/.test(l));
   return CONFIG.slice(start + 1, end < 0 ? undefined : end);
 }
@@ -49,14 +49,26 @@ const host = (url) => new URL(url).host;
 const registries = entries(block("registries"), /^ {2}[\w-]+:\s*$/).map((e) => ({
   name: e[0].trim().replace(/:$/, ""),
   type: value(e, "type"),
-  url: value(e, "url"),
+  has: (/** @type {string} */ key) => value(e, key) !== undefined,
 }));
+
+// Dependabot's options reference, "type and authentication details": each alternative is a set of keys that must all
+// be present. The rows for the types this repo could use.
+/** @type {Record<string, string[][]>} */
+const CREDENTIALS = {
+  "npm-registry": [["username", "password"], ["token"], ["tenant-id", "client-id"]],
+  "docker-registry": [["username", "password"], ["tenant-id", "client-id"]],
+  git: [["username", "password"], ["tenant-id", "client-id"]],
+};
 
 const npmUpdates = entries(block("updates"), /^ {2}- /)
   .filter((e) => value(e, "package-ecosystem") === "npm")
   .map((e) => {
     const start = e.findIndex((l) => /^ {4}registries:/.test(l));
-    const names = start < 0 ? [] : e.slice(start + 1).filter((l) => /^ {6}- /.test(l));
+    const after = start < 0 ? [] : e.slice(start + 1);
+    // The list ends at the next key: `ignore:` below holds `- ` items of its own.
+    const end = after.findIndex((l) => !/^ {6}- /.test(l));
+    const names = end < 0 ? after : after.slice(0, end);
     return { directory: value(e, "directory") ?? "", registries: names.map((l) => l.trim().slice(2).trim()) };
   });
 
@@ -74,22 +86,25 @@ function npmrcHosts(directory) {
     .map(host);
 }
 
-test("dependabot.yml has npm updates for / and /site, each with an .npmrc that names a registry", () => {
+test("dependabot.yml has npm updates for / and /site, each with an .npmrc that names Angle's registry", () => {
   assert.deepEqual(npmUpdates.map((u) => u.directory).sort(), ["/", "/site"]);
-  for (const u of npmUpdates) assert.ok(npmrcHosts(u.directory).length > 0, `${u.directory} has no .npmrc registry`);
+  for (const u of npmUpdates) assert.deepEqual(npmrcHosts(u.directory), ["packages.anglehq.net"], u.directory);
 });
 
-test("every registry an npm update's .npmrc uses is declared under `registries:` and named by that update", () => {
-  for (const u of npmUpdates) {
-    for (const h of npmrcHosts(u.directory)) {
-      const declared = registries.filter((r) => r.type === "npm-registry" && r.url && host(r.url) === h);
-      assert.ok(declared.length > 0, `no npm-registry under \`registries:\` has the host ${h} (${u.directory}/.npmrc)`);
-      assert.ok(
-        declared.some((r) => u.registries.includes(r.name)),
-        `the npm update for ${u.directory} doesn't list ${declared.map((r) => r.name).join(" or ")} in its registries`,
-      );
-    }
+test("every declared registry carries the credential Dependabot requires for its type", () => {
+  for (const r of registries) {
+    const sets = CREDENTIALS[r.type ?? ""];
+    assert.ok(sets, `registry ${r.name} has type ${r.type}, which this test has no credential row for`);
+    assert.ok(
+      sets.some((keys) => keys.every(r.has)),
+      `registry ${r.name} (${r.type}) needs ${sets.map((k) => k.join(" + ")).join(", or ")}; Dependabot rejects it without`,
+    );
   }
+});
+
+test("every registry an update names is declared", () => {
+  const declared = new Set(registries.map((r) => r.name));
+  for (const u of npmUpdates) for (const n of u.registries) assert.ok(declared.has(n), `${u.directory} names ${n}`);
 });
 
 test("each declared registry is named by an update, so none is dead config", () => {

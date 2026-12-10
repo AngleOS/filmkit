@@ -1,17 +1,13 @@
 version: 2
 # One grouped PR a week per ecosystem. HyperFrames isn't an npm dependency (src/hyperframes.js pins it for npx), so
 # it moves by hand, after checking every example film.
-# Angle's registry (the @angleos scope in .npmrc and site/.npmrc) is public, so it has no credentials, but Dependabot's
-# proxy refuses any host not declared here and named by the update ("egress not allowlisted"), which fails the npm jobs.
-registries:
-  angle:
-    type: npm-registry
-    url: https://packages.anglehq.net
+# Angle's registry (the @angleos scope in .npmrc and site/.npmrc) is public, and Dependabot's proxy refuses a host that
+# isn't a declared registry ("egress not allowlisted"). It can't be declared here: an npm-registry entry in this file
+# must carry a token or a password, and one without fails the config check (filmkit#201). The AngleOS org declares it
+# instead, as an anonymous private registry that every repo's update jobs may use.
 updates:
   - package-ecosystem: npm
     directory: /
-    registries:
-      - angle
     schedule:
       interval: weekly
     groups:
@@ -24,8 +20,6 @@ updates:
   # The marketing site's pnpm lockfile (site/), which the entry above at / doesn't reach
   - package-ecosystem: npm
     directory: /site
-    registries:
-      - angle
     schedule:
       interval: weekly
     groups:
