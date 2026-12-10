@@ -2,12 +2,12 @@
 name: ci-runners
 description: Where filmkit's CI jobs can run and why — GitHub-hosted only (public repo), x64 for Chrome for Testing
 verified: 2026-12-07
-source: "AngleOS/filmkit#162, AngleOS/filmkit#164; .github/workflows/ci.yml, site.yml, release.yml"
+source: "AngleOS/filmkit#162, AngleOS/filmkit#164; .github/workflows/ci.yml, site.yml, release.yml, react-doctor.yml"
 metadata:
   type: project
 ---
 
-Every filmkit workflow (`ci.yml`, `site.yml`, `release.yml`) runs on GitHub-hosted `ubuntu-latest`, never on the
+Every filmkit workflow (`ci.yml`, `site.yml`, `release.yml`, `react-doctor.yml`) runs on GitHub-hosted `ubuntu-latest`, never on the
 AngleOS self-hosted runners (filmkit#162). The repo is public, so a fork's pull request runs the fork's workflow; on a
 self-hosted runner one approve click would run its code on our machines, next to their caches and networks. The org's
 `Default` runner group is closed to public repos, so a self-hosted label would leave the job queued, never run.
