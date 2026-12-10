@@ -13,3 +13,4 @@ renders/
 /site/src/app/icon.svg
 /site/src/app/angle-palette.css
 /site/src/lib/angle-brand.ts
+__pycache__/
