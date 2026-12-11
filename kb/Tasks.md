@@ -7,6 +7,10 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [site: move the one-pager onto @angleos/ui (theme mapping, layout layer, Tabs and CopyButton)](https://github.com/AngleOS/filmkit/issues/198) `filmkit#198` · Low
 - [Page transitions on the site with @angleos/ui 0.20.0](https://github.com/AngleOS/filmkit/issues/199) `filmkit#199` · Low
 
+## Triage
+
+- [FilmKit site: long cache lifetimes for hashed assets, flat render path, and agent-ready (llms.txt, ARD, WebMCP)](https://github.com/AngleOS/filmkit/issues/203) `filmkit#203`
+
 ## Done
 
 - [install: one-line installers and the agent setup prompt](https://github.com/AngleOS/filmkit/pull/18) `filmkit#18`
