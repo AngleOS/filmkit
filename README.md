@@ -2,6 +2,10 @@
 
 # Angle Filmkit
 
+[![CI](https://github.com/AngleOS/filmkit/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/AngleOS/filmkit/actions/workflows/ci.yml)
+[![MIT licence](https://img.shields.io/github/license/AngleOS/filmkit?color=E3EF26&labelColor=07120F)](LICENSE)
+[![Site: filmkit.anglehq.net](https://img.shields.io/badge/site-filmkit.anglehq.net-E3EF26?labelColor=07120F)](https://filmkit.anglehq.net)
+
 **Your AI agent makes the film.** Write a brief. The agent researches it, builds the film from filmkit's scenes,
 checks every format, looks at its own frames and renders. You get **16:9, 1:1, 4:5 and 9:16** videos with sound made
 from the motion and SRT/VTT captions.
