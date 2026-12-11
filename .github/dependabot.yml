@@ -5,6 +5,9 @@ version: 2
 # isn't a declared registry ("egress not allowlisted"). It can't be declared here: an npm-registry entry in this file
 # must carry a token or a password, and one without fails the config check (filmkit#201). The AngleOS org declares it
 # instead, as an anonymous private registry that every repo's update jobs may use.
+# Dependabot leaves @angleos/* alone in both entries: self-hosted Renovate (AngleOS/infra renovate.yml,
+# AngleOS/projects#1186) opens one grouped PR on renovate/angleos soon after each release, which agentd lands when green
+# or hands to a take issue.
 updates:
   - package-ecosystem: npm
     directory: /
@@ -17,6 +20,7 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "@angleos/*"
   # The marketing site's pnpm lockfile (site/), which the entry above at / doesn't reach
   - package-ecosystem: npm
     directory: /site
@@ -25,6 +29,8 @@ updates:
     groups:
       site:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "@angleos/*"
   # The SHA-pinned actions in .github/workflows
   - package-ecosystem: github-actions
     directory: /
