@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@angleos/brand':
-        specifier: ^1.17.3
-        version: 1.17.3(react@19.3.1)
+        specifier: ^1.17.4
+        version: 1.17.4(react@19.3.1)
       '@angleos/ui':
-        specifier: ^0.33.0
-        version: 0.33.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: ^0.33.1
+        version: 0.33.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       geist:
         specifier: ^1.8.2
         version: 1.9.2(next@16.5.1(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -85,8 +85,8 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@angleos/brand@1.17.3':
-    resolution: {integrity: sha512-kD4HoD+MSrL3Ac8KcP0WgqST2cd/kvoqhwrUIPe3GOPgiLvSObPgnjsR4Blem3x5cws0+TzFjk+DB64GZneSbA==}
+  '@angleos/brand@1.17.4':
+    resolution: {integrity: sha512-g6qTAy0N6du9De6fFuy8op10oK95BcbwxSuUD95VnVRqaoMl0Z7afsDAy6gwqzrTL3zOes1SrDaVPr8lnFM7fQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -95,8 +95,8 @@ packages:
       react:
         optional: true
 
-  '@angleos/ui@0.33.0':
-    resolution: {integrity: sha512-JKbZQasckrx+tmzCOGb9wQwj5I97jynE79tiHO85PUXg1VZoCStdP950PLAcFsMaqZ36imKSqF0hsvZIxhkB5w==}
+  '@angleos/ui@0.33.1':
+    resolution: {integrity: sha512-nrqlx/6uSBFsw6HHNw6tEai2GiH/7LNoInC9vhuj+kAZmatBoVd3Gq3wj4JT1wfy8z1LUiBHVx9hhrXOibxpDQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -3381,11 +3381,11 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@angleos/brand@1.17.3(react@19.3.1)':
+  '@angleos/brand@1.17.4(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@angleos/ui@0.33.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
+  '@angleos/ui@0.33.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
       class-variance-authority: 0.7.1
       clsx: 2.1.1
