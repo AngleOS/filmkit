@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@angleos/brand':
+        specifier: ^1.17.2
+        version: 1.17.2(react@19.3.1)
       '@angleos/ui':
         specifier: ^0.32.1
         version: 0.32.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
@@ -81,6 +84,16 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@angleos/brand@1.17.2':
+    resolution: {integrity: sha512-Yna/4HolIJfLYLFJ1u46W3lZNbcCZqhJGIHnyypkr5zfNp1q6l6lZvciKJULQwW6ljvwv65i9cvKq5ZiqAWStg==}
+    engines: {node: '>=22'}
+    hasBin: true
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@angleos/ui@0.32.1':
     resolution: {integrity: sha512-qFdByaUeueHrLFy6IQ6bdRNMWsv7KuxXQO33qBaF9AccWEF0cYOPSZt6t85N4c/J1Kl47UwLpd9dTyPDo+F9jw==}
@@ -3367,6 +3380,10 @@ snapshots:
   '@adobe/css-tools@4.5.0': {}
 
   '@alloc/quick-lru@5.3.0': {}
+
+  '@angleos/brand@1.17.2(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   '@angleos/ui@0.32.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
