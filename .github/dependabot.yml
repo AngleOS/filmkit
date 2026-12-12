@@ -21,7 +21,9 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@angleos/*"
-  # The marketing site's pnpm lockfile (site/), which the entry above at / doesn't reach
+  # The marketing site's pnpm lockfile (site/), which the entry above at / doesn't reach. site/pnpm-workspace.yaml
+  # excludes @angleos/* from pnpm's minimumReleaseAge gate so Dependabot's --config.minimum-release-age doesn't reject
+  # freshly Renovate-bumped @angleos/ui releases while updating other packages (filmkit#207).
   - package-ecosystem: npm
     directory: /site
     schedule:
