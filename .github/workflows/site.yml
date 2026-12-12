@@ -144,6 +144,12 @@ jobs:
         run: pnpm exec wrangler deploy --env staging
       - name: Check staging
         run: node scripts/live-checks.mjs out https://filmkit-staging.anglehq.net
+      # One-time cut-over off GitHub Pages: Wrangler cannot attach a custom domain while an externally managed CNAME
+      # exists (Cloudflare error 100117). Runs only after staging passes; idempotent no-op once the legacy record is gone.
+      - name: Clear legacy GitHub Pages CNAME (filmkit.anglehq.net)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/live-checks.mjs --clear-legacy-cname filmkit.anglehq.net angleos.github.io
       - name: Deploy to production (filmkit.anglehq.net)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
