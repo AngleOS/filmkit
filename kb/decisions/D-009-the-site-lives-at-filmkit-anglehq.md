@@ -5,6 +5,8 @@ date: 2026-11-12
 ---
 ## D-009 · 2026-11-12 · The site lives at filmkit.anglehq.net, on GitHub Pages
 
+> **Superseded (hosting, 2026-12-12 · `D-20261212-203-delegated`, `filmkit#203`):** `site/out` now deploys to Cloudflare Workers static assets (`filmkit-site-staging` on `filmkit-staging.anglehq.net`, then `filmkit-site` on `filmkit.anglehq.net` via `site/wrangler.jsonc` and `site/scripts/headers.mjs`) instead of GitHub Pages, so `/_next/static/*` gets `Cache-Control: public, max-age=31536000, immutable` and the site serves `Link: </.well-known/ard.json>; rel="ard"` and CSP headers. `site/public/CNAME` was removed; the domain (`https://filmkit.anglehq.net/`) and plain static export (`SITE_BASE_PATH`) remain unchanged.
+
 **Decision:** the marketing one-pager (`site/`, Next.js static export) deploys from `.github/workflows/site.yml` to GitHub
 Pages and is served at the root of `https://filmkit.anglehq.net/`. `site/public/CNAME` carries the domain, and the
 repo's Pages settings set it too, with HTTPS enforced. DNS is a `filmkit` CNAME → `angleos.github.io` in the

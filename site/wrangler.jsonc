@@ -1,0 +1,24 @@
+// filmkit.anglehq.net as a Cloudflare Worker serving static assets only (no Worker script).
+// On a merge to master, site.yml deploys `wrangler deploy --env staging` (filmkit-site-staging on
+// filmkit-staging.anglehq.net) and verifies it with scripts/live-checks.mjs before deploying `wrangler deploy --env ""`
+// (filmkit-site on filmkit.anglehq.net). The built site/out/ remains plain static files so it stays self-hostable on
+// any static server without Cloudflare-only runtime features.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "filmkit-site",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "filmkit.anglehq.net", "custom_domain": true }],
+  "env": {
+    "staging": {
+      "name": "filmkit-site-staging",
+      "routes": [{ "pattern": "filmkit-staging.anglehq.net", "custom_domain": true }]
+    }
+  },
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}
