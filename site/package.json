@@ -19,14 +19,14 @@
   "dependencies": {
     "@angleos/ui": "^0.30.0",
     "geist": "^1.8.2",
-    "lucide-react": "^1.84.0",
-    "next": "^16.4.3",
-    "radix-ui": "^1.8.1",
+    "lucide-react": "^1.89.0",
+    "next": "^16.5.1",
+    "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@lhci/cli": "0.16.1",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
@@ -34,7 +34,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
     "serve": "^14.2.8",
