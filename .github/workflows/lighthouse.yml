@@ -8,11 +8,15 @@ on:
   pull_request:
     paths:
       - 'site/**'
+      - 'scripts/angle-theme.js'
+      - 'package-lock.json'
       - '.github/workflows/lighthouse.yml'
   push:
     branches: [master]
     paths:
       - 'site/**'
+      - 'scripts/angle-theme.js'
+      - 'package-lock.json'
       - '.github/workflows/lighthouse.yml'
   workflow_dispatch:
 
@@ -29,7 +33,7 @@ jobs:
     uses: AngleOS/design/.github/workflows/lighthouse.yml@ab5b0db3af50aafdfb2f16b2ca1bd1e720ad0a18 # v0.1.0
     with:
       working-directory: site
-      install-command: npm install -g pnpm@10.27.0 && pnpm install --frozen-lockfile
+      install-command: (cd .. && npm ci --no-audit --no-fund) && npm install -g pnpm@10.27.0 && pnpm install --frozen-lockfile
       build-command: pnpm build
       serve-dir: out
       urls: "/"
