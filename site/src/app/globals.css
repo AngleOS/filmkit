@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@angleos/ui/styles.css";
+@import "@angleos/ui/transitions/cross-document.css";
 @import "@angleos/brand/theme.css";
 /* Angle's palette: Night, Castleton and Pear, which npm install at the repo's root builds from @angleos/brand
    (scripts/angle-theme.js). */
