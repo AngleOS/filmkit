@@ -1,0 +1,44 @@
+name: lighthouse
+
+# Reusable Lighthouse gate (AngleOS/design#233, AngleOS/projects#1259): mobile + desktop performance budgets, Core Web
+# Vitals, insight rules, and explicit agent-readiness assertions (/llms.txt, /.well-known/ard.json, WebMCP).
+# Public repo: runs on GitHub-hosted ubuntu-latest, never self-hosted (kb/memory/ci-runners.md, filmkit#162).
+# Starts report-only (`blocking: false`) alongside site.yml; flips to `true` once verified.
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'scripts/angle-theme.js'
+      - 'package-lock.json'
+      - '.github/workflows/lighthouse.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'site/**'
+      - 'scripts/angle-theme.js'
+      - 'package-lock.json'
+      - '.github/workflows/lighthouse.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  lighthouse:
+    uses: AngleOS/design/.github/workflows/lighthouse.yml@ab5b0db3af50aafdfb2f16b2ca1bd1e720ad0a18 # v0.1.0
+    with:
+      working-directory: site
+      install-command: (cd .. && npm ci --no-audit --no-fund) && npm install -g pnpm@10.27.0 && pnpm install --frozen-lockfile
+      build-command: pnpm build
+      serve-dir: out
+      urls: "/"
+      preset: site
+      blocking: false
+      artifact-name: filmkit-site-lighthouse
+      design-ref: ab5b0db3af50aafdfb2f16b2ca1bd1e720ad0a18
+      runs-on: '"ubuntu-latest"'
