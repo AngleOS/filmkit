@@ -8,6 +8,7 @@ import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import desktopConfig from "lighthouse/core/config/desktop-config.js";
 import { WEBMCP_TOOL_NAMES } from "../src/lib/agents.ts";
 import { resolveAuthoritativeIp } from "./live-checks.mjs";
 import { serve } from "./serve.mjs";
@@ -57,8 +58,55 @@ export function reportedWebMcpTools(lhr) {
   return sections.flatMap((section) => section.value?.items ?? []).map((row) => row.tool);
 }
 
+/**
+ * Whether a failing `network-dependency-tree-insight` on a live origin is caused solely by Cloudflare's edge-injected
+ * Web Analytics beacon (`static.cloudflareinsights.com`). Chrome still initiates the beacon request even when mapped to
+ * `~NOTFOUND`, adding a depth-2 child under the document when the page's own dependency tree is flat.
+ */
+export function isOnlyBeaconDependencyChain(audit) {
+  const items = audit?.details?.items;
+  if (!Array.isArray(items)) return false;
+  if (Array.isArray(audit.warnings) && audit.warnings.length > 0) return false;
+
+  for (const item of items) {
+    if (item?.value?.type === "table" && (item.value.items?.length ?? 0) > 0) return false;
+  }
+
+  const tree = items.find((item) => item?.value?.type === "network-tree")?.value;
+  const roots = Object.values(tree?.chains ?? {});
+  if (roots.length === 0) return false;
+
+  const childUrls = [];
+  const collectChildren = (node) => {
+    for (const child of Object.values(node?.children ?? {})) {
+      if (typeof child?.url !== "string") return false;
+      childUrls.push(child.url);
+      if (!collectChildren(child)) return false;
+    }
+    return true;
+  };
+  for (const root of roots) {
+    if (!collectChildren(root)) return false;
+  }
+
+  return (
+    childUrls.length > 0 &&
+    childUrls.every((url) => {
+      try {
+        return new URL(url).hostname === BEACON_HOST;
+      } catch {
+        return false;
+      }
+    })
+  );
+}
+
 /** Evaluates a single Lighthouse report against its form-factor budgets, insights and agentic assertions. */
-export function evaluateReport(lhr, formFactor, { perfWarnOnly = false } = {}) {
+export function evaluateReport(
+  lhr,
+  formFactor,
+  { perfWarnOnly = false, ignoreBeaconChain = false } = {},
+) {
   const errors = [];
   const warnings = [];
   const budgets = BUDGETS[formFactor];
@@ -79,6 +127,13 @@ export function evaluateReport(lhr, formFactor, { perfWarnOnly = false } = {}) {
     if (!audit) {
       errors.push(`${formFactor}: insight "${id}" missing`);
     } else if (audit.score !== 1) {
+      if (
+        ignoreBeaconChain &&
+        id === "network-dependency-tree-insight" &&
+        isOnlyBeaconDependencyChain(audit)
+      ) {
+        continue;
+      }
       errors.push(
         `${formFactor}: ${id} failed (score=${audit.score}${audit.displayValue ? `, ${audit.displayValue}` : ""})`,
       );
@@ -141,6 +196,20 @@ export function isTransientLighthouseError(error) {
   return TRANSIENT_LH_ERRORS.test(text);
 }
 
+/**
+ * Builds the Lighthouse config JSON for a preset. Lighthouse CLI ignores `--preset=desktop` whenever `--config-path`
+ * is supplied, so desktop settings are embedded directly in the config file.
+ */
+export function buildLighthouseConfig(preset) {
+  return {
+    extends: "lighthouse:default",
+    ...(preset === "desktop" ? { settings: desktopConfig.settings } : {}),
+    audits: [
+      { path: "errors-in-console", options: { ignoredPatterns: ["ERR_NAME_NOT_RESOLVED"] } },
+    ],
+  };
+}
+
 /** Builds the `--chrome-flags` string; single-quotes `--host-resolver-rules` so Lighthouse's yargs parser keeps spaces. */
 export function buildChromeFlags({ hostMap } = {}) {
   const rules = [`MAP ${BEACON_HOST} ~NOTFOUND`];
@@ -172,7 +241,6 @@ async function runPreset({ url, preset, runs, outDir, configPath, hostMap }) {
       `--chrome-flags=${chromeFlags}`,
       "--quiet",
     ];
-    if (preset === "desktop") args.push("--preset=desktop");
     try {
       await execFileAsync(lhBin, args, {
         env: process.env.CHROME_PATH
@@ -215,16 +283,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
 
-  const configPath = join(outDir, "lh-config.json");
-  await writeFile(
-    configPath,
-    JSON.stringify({
-      extends: "lighthouse:default",
-      audits: [
-        { path: "errors-in-console", options: { ignoredPatterns: ["ERR_NAME_NOT_RESOLVED"] } },
-      ],
-    }),
-  );
+  const mobileConfigPath = join(outDir, "lh-config-mobile.json");
+  const desktopConfigPath = join(outDir, "lh-config-desktop.json");
+  await writeFile(mobileConfigPath, JSON.stringify(buildLighthouseConfig("mobile")));
+  await writeFile(desktopConfigPath, JSON.stringify(buildLighthouseConfig("desktop")));
 
   const liveOrigin = process.env.SITE_ORIGIN;
   const local = liveOrigin ? null : await serve("out", 0);
@@ -234,6 +296,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const hostMap = liveHost && liveIp ? { hostname: liveHost, ip: liveIp } : undefined;
   const runs = Number(process.env.LH_RUNS ?? 3);
   const perfWarnOnly = Boolean(process.env.LH_PERF_WARN_ONLY);
+  const ignoreBeaconChain = Boolean(liveOrigin);
 
   try {
     const mobile = await runPreset({
@@ -241,7 +304,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       preset: "mobile",
       runs,
       outDir,
-      configPath,
+      configPath: mobileConfigPath,
       hostMap,
     });
     const desktop = await runPreset({
@@ -249,7 +312,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       preset: "desktop",
       runs,
       outDir,
-      configPath,
+      configPath: desktopConfigPath,
       hostMap,
     });
 
@@ -259,8 +322,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       await appendFile(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
     }
 
-    const mobileVerdict = evaluateReport(mobile, "mobile", { perfWarnOnly });
-    const desktopVerdict = evaluateReport(desktop, "desktop", { perfWarnOnly });
+    const mobileVerdict = evaluateReport(mobile, "mobile", { perfWarnOnly, ignoreBeaconChain });
+    const desktopVerdict = evaluateReport(desktop, "desktop", { perfWarnOnly, ignoreBeaconChain });
     const warnings = [...mobileVerdict.warnings, ...desktopVerdict.warnings];
     const errors = [...mobileVerdict.errors, ...desktopVerdict.errors];
 

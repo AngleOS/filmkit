@@ -14,8 +14,10 @@ import {
 } from "../../scripts/headers.mjs";
 import {
   buildChromeFlags,
+  buildLighthouseConfig,
   EXPECTED_WEBMCP_TOOLS,
   evaluateReport,
+  isOnlyBeaconDependencyChain,
   isTransientLighthouseError,
   REQUIRED_AGENTIC_AUDITS,
   REQUIRED_INSIGHTS,
@@ -294,6 +296,129 @@ describe("lighthouse gate evaluation", () => {
     expect(pinned).toContain(
       "--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND,MAP filmkit.anglehq.net 104.21.94.211",
     );
+  });
+
+  it("embeds Lighthouse desktop settings in the desktop config so --config-path never masks --preset=desktop", () => {
+    const mobile = buildLighthouseConfig("mobile");
+    expect(mobile.extends).toBe("lighthouse:default");
+    expect(mobile.settings).toBeUndefined();
+    expect(mobile.audits).toEqual([
+      { path: "errors-in-console", options: { ignoredPatterns: ["ERR_NAME_NOT_RESOLVED"] } },
+    ]);
+
+    const desktop = buildLighthouseConfig("desktop");
+    expect(desktop.extends).toBe("lighthouse:default");
+    expect(desktop.settings?.formFactor).toBe("desktop");
+    expect(desktop.settings?.screenEmulation?.mobile).toBe(false);
+    expect(desktop.settings?.screenEmulation?.width).toBe(1350);
+    expect(desktop.settings?.throttling?.cpuSlowdownMultiplier).toBe(1);
+    expect(desktop.audits).toEqual(mobile.audits);
+  });
+
+  it("ignores network-dependency-tree-insight on live runs only when Cloudflare's beacon is the sole child", () => {
+    const beaconOnlyAudit = {
+      score: 0,
+      details: {
+        type: "list",
+        items: [
+          {
+            type: "list-section",
+            value: {
+              type: "network-tree",
+              chains: {
+                root: {
+                  url: "https://filmkit.anglehq.net/",
+                  children: {
+                    beacon: {
+                      url: "https://static.cloudflareinsights.com/beacon.min.js/vce70182",
+                      children: {},
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            type: "list-section",
+            title: "Preconnect candidates",
+            value: { type: "text", value: "No additional origins are good candidates" },
+          },
+        ],
+      },
+    };
+
+    expect(isOnlyBeaconDependencyChain(beaconOnlyAudit)).toBe(true);
+
+    // Local runs (default ignoreBeaconChain=false) still fail on score !== 1.
+    const localReport = passingReport();
+    localReport.audits["network-dependency-tree-insight"] = beaconOnlyAudit;
+    expect(
+      evaluateReport(localReport, "mobile").errors.some((e) =>
+        e.includes("network-dependency-tree-insight"),
+      ),
+    ).toBe(true);
+
+    // Live runs (ignoreBeaconChain=true) pass when only the edge-injected beacon is chained.
+    expect(evaluateReport(localReport, "mobile", { ignoreBeaconChain: true }).errors).toEqual([]);
+
+    // Any real first-party/non-beacon chain still fails even with ignoreBeaconChain=true.
+    const cssChainAudit = {
+      score: 0,
+      details: {
+        type: "list",
+        items: [
+          {
+            type: "list-section",
+            value: {
+              type: "network-tree",
+              chains: {
+                root: {
+                  url: "https://filmkit.anglehq.net/",
+                  children: {
+                    beacon: {
+                      url: "https://static.cloudflareinsights.com/beacon.min.js/vce70182",
+                      children: {},
+                    },
+                    css: {
+                      url: "https://filmkit.anglehq.net/_next/static/chunks/app.css",
+                      children: {},
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    };
+    expect(isOnlyBeaconDependencyChain(cssChainAudit)).toBe(false);
+    const cssReport = passingReport();
+    cssReport.audits["network-dependency-tree-insight"] = cssChainAudit;
+    expect(
+      evaluateReport(cssReport, "desktop", { ignoreBeaconChain: true }).errors.some((e) =>
+        e.includes("network-dependency-tree-insight"),
+      ),
+    ).toBe(true);
+
+    // A non-empty preconnect candidates table also fails even when the tree only has the beacon.
+    const preconnectAudit = {
+      score: 0,
+      details: {
+        type: "list",
+        items: [
+          beaconOnlyAudit.details.items[0],
+          {
+            type: "list-section",
+            title: "Preconnect candidates",
+            value: {
+              type: "table",
+              items: [{ origin: "https://cdn.example.com", wastedMs: 320 }],
+            },
+          },
+        ],
+      },
+    };
+    expect(isOnlyBeaconDependencyChain(preconnectAudit)).toBe(false);
   });
 });
 
