@@ -55,7 +55,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@angleos/brand": "1.17.1",
+    "@angleos/brand": "1.17.2",
     "@types/node": "20.19.43",
     "typescript": "7.0.2"
   },
