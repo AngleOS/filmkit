@@ -12,8 +12,9 @@ performance checks, a11y."
   Tailwind 4, Geist, Biome, TypeScript, and Vitest with axe-core.
 - **The quality bar:** Lighthouse CI on mobile, with performance, best practices and SEO at 0.95 or more and
   accessibility at 1.0. The first local run scored 99/100/100/100.
-- **Deploy:** GitHub Pages from master (`.github/workflows/site.yml`, GitHub-hosted runners since #162) at
-  https://angleos.github.io/filmkit/.
+- **Deploy:** ~~GitHub Pages from master (`.github/workflows/site.yml`, GitHub-hosted runners since #162) at
+  https://angleos.github.io/filmkit/.~~ Superseded by `D-20261212-203-delegated` (`filmkit#203`): Cloudflare Workers
+  static assets (`filmkit-site-staging` → `filmkit-site`) from `.github/workflows/site.yml` on `ubuntu-latest`.
 - **Pages is public.** A Pages site is public even though the repo is private (the org has no Enterprise private
   Pages). The site holds only marketing copy and example films. Its install commands work only for people with repo
   access until the repo goes public (#15).
