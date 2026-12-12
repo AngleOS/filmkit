@@ -1,13 +1,15 @@
+import { ARD_PATH, ardLinkProps } from "@angleos/ui/agent";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { WebMcpTools } from "@/components/webmcp-tools";
+import { SITE_DESCRIPTION, softwareApplicationJsonLd } from "@/lib/agents";
 import { BRAND_COLORS } from "@/lib/angle-brand";
-import { SITE_URL } from "@/lib/content";
+import { asset, SITE_URL } from "@/lib/content";
 import "./globals.css";
 
-const description =
-  "Your AI agent makes the film. Write a brief; Angle Filmkit builds it from scenes with taste, checks every format, looks at its own frames and renders 16:9, 1:1, 4:5 and 9:16 with sound and captions.";
+const description = SITE_DESCRIPTION;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -44,13 +46,23 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const jsonLd = JSON.stringify(softwareApplicationJsonLd());
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <head>
+        <link {...ardLinkProps(asset(ARD_PATH))} />
+        <script
+          type="application/ld+json"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static build-time JSON-LD object
+          dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
+      </head>
       <body>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
         {children}
+        <WebMcpTools />
       </body>
     </html>
   );

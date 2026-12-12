@@ -1,0 +1,30 @@
+// Post-build step for the static export (site/out):
+// 1. Writes /llms.txt, /llms-full.txt and /.well-known/ard.json via @angleos/ui/agent/build.
+// 2. Writes /webmcp.json for the page's WebMCP tools.
+// 3. Writes _headers with long cache lifetimes for /_next/static/*, Link: rel="ard", CORS on ard.json and CSP.
+//   node scripts/postbuild.mjs [out]
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { writeAgentFiles } from "@angleos/ui/agent/build";
+import { agentConfig, webMcpData } from "../src/lib/agents.ts";
+import { writeHeaders } from "./headers.mjs";
+
+export async function postbuild(outDir = "out") {
+  const written = await writeAgentFiles(outDir, agentConfig());
+
+  const webmcpPath = join(outDir, "webmcp.json");
+  await writeFile(webmcpPath, `${JSON.stringify(webMcpData(), null, 2)}\n`);
+  written.push(webmcpPath);
+
+  const hashes = await writeHeaders(outDir);
+  return { written, hashes };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const outDir = process.argv[2] ?? "out";
+  const { written, hashes } = await postbuild(outDir);
+  console.log(
+    `postbuild(${outDir}): wrote ${written.length} agent files and _headers (${hashes.scripts.length} script hashes)`,
+  );
+}
