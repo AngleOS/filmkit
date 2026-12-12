@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { WEBMCP_TOOL_NAMES } from "../src/lib/agents.ts";
+import { resolveAuthoritativeIp } from "./live-checks.mjs";
 import { serve } from "./serve.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -140,14 +141,23 @@ export function isTransientLighthouseError(error) {
   return TRANSIENT_LH_ERRORS.test(text);
 }
 
-async function runPreset({ url, preset, runs, outDir, configPath }) {
-  const lhBin = resolve("node_modules/.bin/lighthouse");
-  const chromeFlags = [
+/** Builds the `--chrome-flags` string; single-quotes `--host-resolver-rules` so Lighthouse's yargs parser keeps spaces. */
+export function buildChromeFlags({ hostMap } = {}) {
+  const rules = [`MAP ${BEACON_HOST} ~NOTFOUND`];
+  if (hostMap?.hostname && hostMap?.ip) {
+    rules.push(`MAP ${hostMap.hostname} ${hostMap.ip}`);
+  }
+  return [
     "--headless=new",
     "--no-sandbox",
     "--enable-features=WebMCP",
-    `--host-resolver-rules=MAP ${BEACON_HOST} ~NOTFOUND`,
+    `--host-resolver-rules='${rules.join(",")}'`,
   ].join(" ");
+}
+
+async function runPreset({ url, preset, runs, outDir, configPath, hostMap }) {
+  const lhBin = resolve("node_modules/.bin/lighthouse");
+  const chromeFlags = buildChromeFlags({ hostMap });
   const collected = [];
   const maxAttempts = runs + 2;
   let attempt = 0;
@@ -219,6 +229,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const liveOrigin = process.env.SITE_ORIGIN;
   const local = liveOrigin ? null : await serve("out", 0);
   const origin = (liveOrigin ?? local.url).replace(/\/$/, "");
+  const liveHost = liveOrigin ? new URL(origin).hostname : null;
+  const liveIp = liveHost ? await resolveAuthoritativeIp(liveHost).catch(() => null) : null;
+  const hostMap = liveHost && liveIp ? { hostname: liveHost, ip: liveIp } : undefined;
   const runs = Number(process.env.LH_RUNS ?? 3);
   const perfWarnOnly = Boolean(process.env.LH_PERF_WARN_ONLY);
 
@@ -229,6 +242,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       runs,
       outDir,
       configPath,
+      hostMap,
     });
     const desktop = await runPreset({
       url: `${origin}/`,
@@ -236,6 +250,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       runs,
       outDir,
       configPath,
+      hostMap,
     });
 
     const summary = formatSummary({ Mobile: mobile, Desktop: desktop });

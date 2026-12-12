@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseChromeFlags } from "lighthouse/cli/run.js";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CACHE,
@@ -12,13 +13,14 @@ import {
   STAGING,
 } from "../../scripts/headers.mjs";
 import {
+  buildChromeFlags,
   EXPECTED_WEBMCP_TOOLS,
   evaluateReport,
   isTransientLighthouseError,
   REQUIRED_AGENTIC_AUDITS,
   REQUIRED_INSIGHTS,
 } from "../../scripts/lighthouse.mjs";
-import { blockedScripts, check } from "../../scripts/live-checks.mjs";
+import { blockedScripts, check, clearLegacyCname } from "../../scripts/live-checks.mjs";
 import {
   applyHeaderRules,
   DEFAULT_CACHE_CONTROL,
@@ -160,6 +162,63 @@ describe("_headers, flight coalescing and serve.mjs", () => {
     const blocked = blockedScripts(dirty, policy, "https://filmkit.anglehq.net/");
     expect(blocked).toHaveLength(2);
   });
+
+  it("clears only the legacy GitHub Pages CNAME record and is a no-op once gone", async () => {
+    const calls: { method: string; url: string }[] = [];
+    let records = [
+      {
+        id: "rec-cname",
+        type: "CNAME",
+        name: "filmkit.anglehq.net",
+        content: "AngleOS.github.io.",
+      },
+      { id: "rec-other", type: "CNAME", name: "filmkit.anglehq.net", content: "other.example.com" },
+      { id: "rec-txt", type: "TXT", name: "filmkit.anglehq.net", content: "angleos.github.io" },
+      { id: "rec-a", type: "A", name: "filmkit.anglehq.net", content: "104.21.94.211" },
+    ];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push({ method, url });
+      if (method === "GET" && url.includes("/zones?name=anglehq.net")) {
+        return new Response(JSON.stringify({ success: true, result: [{ id: "zone-1" }] }), {
+          status: 200,
+        });
+      }
+      if (method === "GET" && url.includes("/zones/zone-1/dns_records?name=filmkit.anglehq.net")) {
+        return new Response(JSON.stringify({ success: true, result: records }), { status: 200 });
+      }
+      if (method === "DELETE" && url.endsWith("/zones/zone-1/dns_records/rec-cname")) {
+        records = records.filter((r) => r.id !== "rec-cname");
+        return new Response(JSON.stringify({ success: true, result: { id: "rec-cname" } }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ success: false, errors: [{ message: "unexpected" }] }), {
+        status: 500,
+      });
+    };
+
+    const deleted = await clearLegacyCname("tok", {
+      hostname: "filmkit.anglehq.net",
+      target: "angleos.github.io",
+      fetchImpl,
+    });
+    expect(deleted).toEqual([
+      { id: "rec-cname", name: "filmkit.anglehq.net", content: "AngleOS.github.io." },
+    ]);
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+    expect(records.map((r) => r.id)).toEqual(["rec-other", "rec-txt", "rec-a"]);
+
+    // Second run is an idempotent no-op with zero DELETE requests.
+    const second = await clearLegacyCname("tok", {
+      hostname: "filmkit.anglehq.net",
+      target: "angleos.github.io",
+      fetchImpl,
+    });
+    expect(second).toEqual([]);
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+  });
 });
 
 describe("lighthouse gate evaluation", () => {
@@ -223,6 +282,18 @@ describe("lighthouse gate evaluation", () => {
     ).toBe(true);
     expect(isTransientLighthouseError(new Error("PROTOCOL_TIMEOUT waiting for page"))).toBe(true);
     expect(isTransientLighthouseError(new Error("ECONNREFUSED 127.0.0.1:3000"))).toBe(false);
+  });
+
+  it("quotes --host-resolver-rules so Lighthouse parseChromeFlags preserves full MAP rules", () => {
+    const base = parseChromeFlags(buildChromeFlags());
+    expect(base).toContain("--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND");
+
+    const pinned = parseChromeFlags(
+      buildChromeFlags({ hostMap: { hostname: "filmkit.anglehq.net", ip: "104.21.94.211" } }),
+    );
+    expect(pinned).toContain(
+      "--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND,MAP filmkit.anglehq.net 104.21.94.211",
+    );
   });
 });
 
