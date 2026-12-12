@@ -6,6 +6,10 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 - [FilmKit site: long cache lifetimes for hashed assets, flat render path, and agent-ready (llms.txt, ARD, WebMCP)](https://github.com/AngleOS/filmkit/issues/203) `filmkit#203`
 
+## In Progress
+
+- [fix master: deploy](https://github.com/AngleOS/filmkit/issues/215) `filmkit#215`
+
 ## Todo
 
 - [site: move the one-pager onto @angleos/ui (theme mapping, layout layer, Tabs and CopyButton)](https://github.com/AngleOS/filmkit/issues/198) `filmkit#198` · Low
