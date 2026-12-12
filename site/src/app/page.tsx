@@ -107,6 +107,13 @@ export default function Home() {
           <Viewfinder label="Teaser · 16:9 · 7 s" className="mb-14 sm:mb-16">
             <FilmStill
               poster={asset("/media/teaser.webp")}
+              posterVariants={[
+                { src: asset("/media/teaser-480.webp"), width: 480 },
+                { src: asset("/media/teaser.webp"), width: 960 },
+              ]}
+              sizes="(min-width: 1200px) 1136px, calc(100vw - 40px)"
+              width={960}
+              height={540}
               loop={asset("/media/teaser.mp4")}
               ratio="16 / 9"
               label="Angle Filmkit's teaser: the Angle Filmkit lockup, 'Your agent makes the film.', and four format frames, 16:9, 1:1, 4:5 and 9:16, over the brand lines."
@@ -324,11 +331,26 @@ function ExampleFilm({
   label: string;
   ratio: string;
 }) {
+  const vertical = ratio === "9 / 16";
+  const width = vertical ? 540 : 960;
+  const height = vertical ? 960 : 540;
+  const smallWidth = vertical ? 280 : 480;
   return (
     <figure className="flex flex-col gap-4">
       <Viewfinder>
         <FilmStill
           poster={asset(`/media/${id}.webp`)}
+          posterVariants={[
+            { src: asset(`/media/${id}-${smallWidth}.webp`), width: smallWidth },
+            { src: asset(`/media/${id}.webp`), width },
+          ]}
+          sizes={
+            vertical
+              ? "(min-width: 1024px) 270px, 280px"
+              : "(min-width: 1024px) 397px, (min-width: 640px) 46vw, calc(100vw - 40px)"
+          }
+          width={width}
+          height={height}
           loop={asset(`/media/${id}.mp4`)}
           ratio={ratio}
           label={label}
