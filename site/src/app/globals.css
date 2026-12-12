@@ -1,23 +1,33 @@
 @import "tailwindcss";
+@import "@angleos/ui/styles.css";
+@import "@angleos/brand/theme.css";
 /* Angle's palette: Night, Castleton and Pear, which npm install at the repo's root builds from @angleos/brand
    (scripts/angle-theme.js). */
 @import "./angle-palette.css";
 
-/* The site's own surfaces and Geist. Night is the ground, Pear the one accent per line. */
+/* Next's geist package registers GeistSans/GeistMono under --font-geist-*, not "Geist". Override @angleos/brand's
+   unlayered :root font stacks so the bundled fonts apply everywhere. */
+:root {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* The site's own surfaces and motion curve. Secondary text uses the theme's --muted-foreground so --color-muted stays
+   the muted surface token @angleos/ui expects. */
+@theme inline {
+  --color-ink: var(--foreground);
+}
+
 @theme {
   --color-night-2: #0b1916;
   --color-line: #1c3a2d;
-  --color-ink: #eef3ec;
-  --color-muted: #a9bdb2;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
   html {
-    background: var(--color-night);
-    color: var(--color-ink);
+    background: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
@@ -25,15 +35,15 @@
   body {
     position: relative;
     min-height: 100dvh;
-    background-color: var(--color-night);
+    background-color: var(--background);
     overflow-x: clip;
   }
   ::selection {
-    background: var(--color-pear);
-    color: var(--color-night);
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
   :focus-visible {
-    outline: 2px solid var(--color-pear);
+    outline: 2px solid var(--ring);
     outline-offset: 3px;
     border-radius: 4px;
   }
@@ -82,7 +92,7 @@
     font-size: 12px;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
   }
   .tick {
     width: 1.5rem;
@@ -93,7 +103,7 @@
     max-width: 34rem;
     font-size: 17px;
     line-height: 1.6;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
     text-wrap: pretty;
   }
   @media (min-width: 640px) {
@@ -105,7 +115,7 @@
   .body {
     font-size: 16px;
     line-height: 1.65;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
     text-wrap: pretty;
   }
   @media (min-width: 640px) {
@@ -116,7 +126,7 @@
   .body-sm {
     font-size: 15px;
     line-height: 1.65;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
     text-wrap: pretty;
   }
   /* Inline code never breaks mid-flag. */
@@ -127,7 +137,7 @@
     font-family: var(--font-mono);
     font-size: 12px;
     letter-spacing: 0.08em;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
   }
   .text-link {
     color: var(--color-ink);
@@ -208,11 +218,6 @@
     color: var(--color-ink);
   }
   .tab-list {
-    display: flex;
-    gap: 0.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-bottom: 1px solid var(--color-line);
     margin-inline: -0.25rem;
   }
   /* On a phone the row scrolls; a soft fade at the right edge says there's more. */
@@ -222,59 +227,12 @@
       scroll-snap-type: x proximity;
     }
   }
-  .tab-list::-webkit-scrollbar {
-    display: none;
-  }
-  .tab-trigger {
-    position: relative;
-    flex: none;
-    min-height: 2.75rem;
-    padding: 0.7rem 0.85rem;
-    font-size: 15px;
-    font-weight: 500;
-    color: var(--color-muted);
-    transition: color 0.2s;
-  }
-  .tab-trigger:hover {
-    color: var(--color-ink);
-  }
-  .tab-trigger[data-state="active"] {
-    color: var(--color-ink);
-  }
-  .tab-trigger[data-state="active"]::after {
-    content: "";
-    position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: -1px;
-    height: 2px;
-    background: var(--color-pear);
-  }
   /* Examples: the landscape films in a grid (1 column on a phone, 2 from a tablet) and the 9:16 hook beside them on
      a desktop, below them, narrower, on anything smaller, never full-width tall. */
-  .examples-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3rem 2.5rem;
-  }
-  .examples-landscape {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.75rem 2rem;
-  }
   .examples-vertical {
     width: min(100%, 280px);
   }
-  @media (min-width: 640px) {
-    .examples-landscape {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
   @media (min-width: 1024px) {
-    .examples-grid {
-      grid-template-columns: minmax(0, 1fr) 270px;
-      align-items: start;
-    }
     .examples-vertical {
       width: 100%;
     }
@@ -388,7 +346,7 @@
     border-radius: 999px;
     font-family: var(--font-mono);
     font-size: 13px;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
     transition:
       color 0.2s,
       background 0.25s var(--ease-expo);
@@ -422,14 +380,14 @@
     border-radius: 999px;
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
     transition:
       color 0.2s,
       border-color 0.2s;
   }
   .guides-toggle:hover {
     color: var(--color-ink);
-    border-color: var(--color-muted);
+    border-color: var(--muted-foreground);
   }
   .guides-dot {
     width: 9px;
@@ -450,7 +408,7 @@
   .switcher-caption {
     font-size: 14px;
     line-height: 1.5;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
   }
   /* The stage is as tall as the frame, so a 16:9 frame leaves no dead space. The controls above it never move, and the
      hero's columns align to the top, so switching (a click, not a layout shift) only lengthens the hero downward. */
@@ -516,7 +474,7 @@
     bottom: 3.5cqh;
     font-size: max(10px, 2.2cqw);
     letter-spacing: 0.12em;
-    color: var(--color-muted);
+    color: var(--muted-foreground);
   }
   .mf-safe {
     border: 1px dashed color-mix(in oklab, var(--color-pear) 70%, transparent);

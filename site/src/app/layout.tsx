@@ -48,7 +48,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   const jsonLd = JSON.stringify(softwareApplicationJsonLd());
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`dark angle-night ${GeistSans.variable} ${GeistMono.variable}`}>
       <head>
         <link {...ardLinkProps(asset(ARD_PATH))} />
         <script

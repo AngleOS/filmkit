@@ -1,3 +1,4 @@
+import { Heading, Text, VStack } from "@angleos/ui";
 import type { ReactNode } from "react";
 
 // A section as a beat of a brief: its number, its timecode on the page's reel, a slate kicker, the title and the
@@ -20,28 +21,38 @@ export function Beat({
   className?: string;
 }) {
   return (
-    <section
+    <VStack
+      as="section"
       id={id}
       aria-labelledby={`${id}-title`}
       className={`scroll-mt-14 py-16 sm:scroll-mt-16 sm:py-24 lg:py-32 ${className ?? ""}`}
     >
-      <div className="shell">
-        <p className="kicker mb-4 sm:mb-5">
-          <span className="text-pear">{n}</span>
-          <span aria-hidden="true" className="h-px w-8 bg-line" />
-          <span>{kicker}</span>
-          <span aria-hidden="true" className="ml-auto hidden tabular-nums sm:inline">
+      <VStack className="shell">
+        <Text as="p" className="kicker mb-4 text-[12px] sm:mb-5">
+          <Text as="span" className="text-[12px] text-pear">
+            {n}
+          </Text>
+          <Text as="span" aria-hidden="true" className="h-px w-8 bg-line" />
+          <Text as="span" className="text-[12px]">
+            {kicker}
+          </Text>
+          <Text
+            as="span"
+            aria-hidden="true"
+            className="ml-auto hidden text-[12px] tabular-nums sm:inline"
+          >
             {tc}
-          </span>
-        </p>
-        <h2
+          </Text>
+        </Text>
+        <Heading
+          level={2}
           id={`${id}-title`}
-          className="display mb-10 max-w-[18ch] text-[clamp(2.1rem,8.6vw,4.25rem)] sm:mb-12"
+          className="display mb-10 max-w-[18ch] text-[clamp(2.1rem,8.6vw,4.25rem)] leading-[1.02] tracking-[-0.035em] sm:mb-12"
         >
           {title}
-        </h2>
+        </Heading>
         {children}
-      </div>
-    </section>
+      </VStack>
+    </VStack>
   );
 }

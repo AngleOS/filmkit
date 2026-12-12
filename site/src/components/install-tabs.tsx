@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useRef, useState } from "react";
+import { Grid, HStack, Tabs, TabsContent, TabsList, TabsTrigger, Text, VStack } from "@angleos/ui";
 import { CopyCommand } from "./copy-command";
 
 export type InstallPath = {
@@ -12,85 +12,51 @@ export type InstallPath = {
 };
 
 // The ways in, as WAI-ARIA tabs: your agent first (it does everything), then npx, then one line per OS.
-// Built directly instead of pulling Radix Tabs into the bundle for four static buttons below the fold.
 export function InstallTabs({ paths }: { paths: InstallPath[] }) {
-  const [activeId, setActiveId] = useState(paths[0]?.id ?? "");
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  function selectByIndex(index: number) {
-    const target = paths[index];
-    if (!target) return;
-    setActiveId(target.id);
-    tabRefs.current[index]?.focus();
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      selectByIndex((index + 1) % paths.length);
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      selectByIndex((index - 1 + paths.length) % paths.length);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      selectByIndex(0);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      selectByIndex(paths.length - 1);
-    }
-  }
-
-  const active = paths.find((p) => p.id === activeId) ?? paths[0];
+  const firstId = paths[0]?.id ?? "";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div role="tablist" aria-label="How to install" className="tab-list">
-        {paths.map((p, index) => {
-          const selected = p.id === active?.id;
-          return (
-            <button
-              key={p.id}
-              ref={(el) => {
-                tabRefs.current[index] = el;
-              }}
-              id={`install-tab-${p.id}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`install-panel-${p.id}`}
-              tabIndex={selected ? 0 : -1}
-              data-state={selected ? "active" : "inactive"}
-              onClick={() => setActiveId(p.id)}
-              onKeyDown={(e) => onKeyDown(e, index)}
-              className="tab-trigger"
+    <Tabs defaultValue={firstId} className="gap-6">
+      <TabsList
+        variant="line"
+        aria-label="How to install"
+        className="tab-list flex w-full max-w-none items-center justify-start gap-1 overflow-y-visible rounded-none border-b border-line p-0 group-data-horizontal/tabs:h-auto"
+      >
+        {paths.map((p) => (
+          <TabsTrigger
+            key={p.id}
+            value={p.id}
+            className="h-auto min-h-11 flex-none rounded-none border-0 px-[0.85rem] py-[0.7rem] text-[15px] font-medium text-muted-foreground hover:text-foreground data-active:text-foreground dark:data-active:border-transparent group-data-horizontal/tabs:after:inset-x-3 group-data-horizontal/tabs:after:bottom-[-1px]"
+          >
+            {p.tab}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {paths.map((p) => (
+        <TabsContent key={p.id} value={p.id} className="text-base">
+          <VStack gap="md">
+            <CopyCommand command={p.command} label={`${p.tab} command`} multiline={p.multiline} />
+            <Grid
+              as="ul"
+              columns={{ base: 1, sm: 2 }}
+              className="gap-x-8 gap-y-2.5 text-[15px] leading-relaxed text-muted-foreground"
             >
-              {p.tab}
-            </button>
-          );
-        })}
-      </div>
-      {active && (
-        <div
-          id={`install-panel-${active.id}`}
-          role="tabpanel"
-          aria-labelledby={`install-tab-${active.id}`}
-          className="flex flex-col gap-4"
-        >
-          <CopyCommand
-            command={active.command}
-            label={`${active.tab} command`}
-            multiline={active.multiline}
-          />
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-2.5 text-[15px] leading-relaxed text-muted sm:grid-cols-2">
-            {active.notes.map((n) => (
-              <li key={n} className="flex gap-3">
-                <span aria-hidden="true" className="mt-[0.7em] h-px w-3 shrink-0 bg-pear" />
-                <span>{n}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+              {p.notes.map((n) => (
+                <HStack as="li" key={n} gap="sm" align="start">
+                  <Text
+                    as="span"
+                    aria-hidden="true"
+                    className="mt-[0.7em] h-px w-3 shrink-0 bg-pear text-[15px]"
+                  />
+                  <Text as="span" className="text-[15px] leading-relaxed">
+                    {n}
+                  </Text>
+                </HStack>
+              ))}
+            </Grid>
+          </VStack>
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { HStack, Text, VStack } from "@angleos/ui";
 import { useState } from "react";
 import { BrandLines } from "./brand-lines";
 
@@ -19,8 +20,8 @@ export function FormatSwitcher() {
   const [current, setCurrent] = useState<(typeof FORMATS)[number]>(FORMATS[0]);
   const [guides, setGuides] = useState(false);
   return (
-    <div className="switcher">
-      <div className="switcher-controls">
+    <VStack gap="md" className="switcher">
+      <HStack gap="xs" className="switcher-controls">
         <fieldset className="segmented">
           <legend className="sr-only">Format</legend>
           {FORMATS.map((f) => (
@@ -36,7 +37,7 @@ export function FormatSwitcher() {
             </button>
           ))}
         </fieldset>
-      </div>
+      </HStack>
       <div className="frame-stage" style={{ ["--ratio" as string]: current.ratio }}>
         <div
           className="master-frame"
@@ -59,11 +60,17 @@ export function FormatSwitcher() {
           </span>
         </div>
       </div>
-      <div className="switcher-foot">
-        <p className="switcher-caption" aria-live="polite">
-          <span className="text-ink">{current.label}</span> for {current.use}. Same film, laid out
-          again.
-        </p>
+      <HStack justify="between" gap="md" className="switcher-foot">
+        <Text
+          tone="muted"
+          className="switcher-caption text-[14px] leading-[1.5]"
+          aria-live="polite"
+        >
+          <Text as="span" className="text-[14px] text-ink">
+            {current.label}
+          </Text>{" "}
+          for {current.use}. Same film, laid out again.
+        </Text>
         <button
           type="button"
           aria-pressed={guides}
@@ -73,7 +80,7 @@ export function FormatSwitcher() {
           <span className="guides-dot" aria-hidden="true" />
           Safe zone
         </button>
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }

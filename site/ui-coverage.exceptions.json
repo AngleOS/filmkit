@@ -1,0 +1,16 @@
+[
+  {
+    "glob": "src/components/format-switcher.tsx",
+    "tags": ["div", "span", "p", "button", "fieldset", "legend"],
+    "reason": "Interactive container-query film frame preview (16:9, 1:1, 4:5, 9:16) with custom aspect-ratio icons and safe-zone overlay."
+  },
+  {
+    "glob": "src/components/film-still.tsx",
+    "reason": "Lazy-loaded responsive poster <img> and IntersectionObserver looping <video> inside an aspect-ratio box."
+  },
+  {
+    "glob": "src/components/viewfinder.tsx",
+    "tags": ["span"],
+    "reason": "Decorative viewfinder corner-mark brackets framing film stills."
+  }
+]
