@@ -1,3 +1,4 @@
+import { HapticsProvider } from "@angleos/ui";
 import { ARD_PATH, ardLinkProps } from "@angleos/ui/agent";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
@@ -61,7 +62,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        {children}
+        {/* Content site stays silent on phones once selection controls default to haptics on (AngleOS/design#180). */}
+        <HapticsProvider enabled={false}>{children}</HapticsProvider>
         <WebMcpTools />
       </body>
     </html>
