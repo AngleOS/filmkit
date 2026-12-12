@@ -4,6 +4,7 @@ import { Beat } from "@/components/beat";
 import { CopyCommand } from "@/components/copy-command";
 import { FilmStill } from "@/components/film-still";
 import { FormatSwitcher } from "@/components/format-switcher";
+import { Header } from "@/components/header";
 import { InstallTabs } from "@/components/install-tabs";
 import { Lockup } from "@/components/lockup";
 import { Viewfinder } from "@/components/viewfinder";
@@ -19,50 +20,13 @@ import {
   tools,
 } from "@/lib/content";
 
-const NAV = [
-  ["#examples", "Examples"],
-  ["#how", "How it works"],
-  ["#agents", "Agents"],
-  ["#kit", "The kit"],
-] as const;
-
 export default function Home() {
   const prompt = agentPrompt();
   const landscape = examples.filter((e) => e.id !== "hook");
   const hook = examples.find((e) => e.id === "hook");
   return (
     <>
-      <VStack as="header" className="site-header">
-        <HStack
-          as="nav"
-          aria-label="Main"
-          gap={{ base: "md", sm: "lg" }}
-          className="shell h-14 sm:h-16"
-        >
-          <a
-            href="#top"
-            className="min-w-0 text-[16px] min-[380px]:text-[19px] sm:text-[22px]"
-            aria-label="Angle Filmkit, home"
-          >
-            <Lockup />
-          </a>
-          <HStack
-            as="ul"
-            className="ml-auto hidden gap-7 whitespace-nowrap text-[14px] text-muted-foreground lg:flex"
-          >
-            {NAV.map(([href, label]) => (
-              <Text as="li" key={href} className="text-[14px]">
-                <a className="nav-link" href={href}>
-                  {label}
-                </a>
-              </Text>
-            ))}
-          </HStack>
-          <a href="#install" className="btn-pear ml-auto shrink-0 lg:ml-0">
-            Install
-          </a>
-        </HStack>
-      </VStack>
+      <Header />
 
       <VStack as="main" id="main">
         <VStack as="section" id="top" aria-labelledby="hero-title" className="hero">

@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 import { examples } from "@/lib/content";
+import NotFound from "./not-found";
 import Home from "./page";
 
 describe("the one page", () => {
@@ -79,19 +80,65 @@ describe("the one page", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("npx -y filmkit setup"));
   });
 
-  it("loads @angleos/ui styles and a Night theme that passes token and contrast checks", () => {
+  it("loads @angleos/ui styles, cross-document transitions, and a Night theme that passes token and contrast checks", () => {
     const globals = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-    expect(globals).toContain('@import "@angleos/ui/styles.css";');
+    const stylesImport = '@import "@angleos/ui/styles.css";';
+    const transitionImport = '@import "@angleos/ui/transitions/cross-document.css";';
+    expect(globals).toContain(stylesImport);
+    expect(globals).toContain(transitionImport);
+    expect(globals.indexOf(transitionImport)).toBeGreaterThan(globals.indexOf(stylesImport));
     expect(globals).toContain('@import "@angleos/brand/theme.css";');
     expect(globals).not.toMatch(/--color-muted\s*:/);
 
     const req = createRequire(import.meta.url);
+    const transitionCss = readFileSync(
+      req.resolve("@angleos/ui/transitions/cross-document.css"),
+      "utf8",
+    );
+    expect(transitionCss).toContain("prefers-reduced-motion: no-preference");
+    expect(transitionCss).toContain("@view-transition");
+    expect(transitionCss).toContain("page-navigation");
+
     const themeCss = readFileSync(req.resolve("@angleos/brand/theme.css"), "utf8");
     expect(checkThemeTokens(themeCss, { extraSelectors: [".angle-night"] })).toEqual([]);
     expect(checkThemeContrast(themeCss, { selectors: [":root", ".dark", ".angle-night"] })).toEqual(
       [],
     );
   });
+
+  it("marks one sticky header for cross-document transitions on home and 404, with an accessible 404 home link", async () => {
+    const { container: homeContainer, unmount: unmountHome } = render(<Home />);
+    const homeHeaders = homeContainer.querySelectorAll('header[data-page-transition="header"]');
+    expect(homeHeaders).toHaveLength(1);
+    expect(homeHeaders[0]).toHaveClass("site-header");
+    unmountHome();
+
+    const prevBase = process.env.SITE_BASE_PATH;
+    process.env.SITE_BASE_PATH = "/filmkit";
+    try {
+      const { container } = render(<NotFound />);
+      const headers = container.querySelectorAll('header[data-page-transition="header"]');
+      expect(headers).toHaveLength(1);
+      expect(headers[0]).toHaveClass("site-header");
+      expect(container.querySelector("main#main")).not.toBeNull();
+      expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+
+      const homeCta = screen.getByRole("link", { name: "Go to the home page" });
+      expect(homeCta.getAttribute("href")).toBe("/filmkit/");
+      const brandLink = screen.getByRole("link", { name: "Angle Filmkit, home" });
+      expect(brandLink.getAttribute("href")).toBe("/filmkit/");
+      const installLink = screen.getByRole("link", { name: "Install" });
+      expect(installLink.getAttribute("href")).toBe("/filmkit/#install");
+
+      const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+      expect(
+        results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`),
+      ).toEqual([]);
+    } finally {
+      if (prevBase === undefined) delete process.env.SITE_BASE_PATH;
+      else process.env.SITE_BASE_PATH = prevBase;
+    }
+  }, 20_000);
 
   it("has no axe violations (contrast is Lighthouse's job: jsdom has no layout)", async () => {
     const { container } = render(<Home />);
