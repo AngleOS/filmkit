@@ -1,8 +1,10 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { checkThemeContrast, checkThemeTokens } from "@angleos/ui/checks";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { examples } from "@/lib/content";
 import Home from "./page";
 
@@ -39,7 +41,7 @@ describe("the one page", () => {
     }
   });
 
-  it("supports keyboard navigation across the install tabs", () => {
+  it("supports keyboard navigation across the install tabs", async () => {
     render(<Home />);
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual([
@@ -52,16 +54,43 @@ describe("the one page", () => {
     if (!agentTab || !npxTab || !winTab) throw new Error("expected four install tabs");
     expect(agentTab).toHaveAttribute("aria-selected", "true");
 
+    agentTab.focus();
     fireEvent.keyDown(agentTab, { key: "ArrowRight" });
-    expect(npxTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(npxTab).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByRole("tabpanel")).toHaveTextContent("npx -y filmkit setup");
 
     fireEvent.keyDown(npxTab, { key: "End" });
-    expect(winTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(winTab).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByRole("tabpanel")).toHaveTextContent("install.ps1");
 
     fireEvent.keyDown(winTab, { key: "Home" });
-    expect(agentTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(agentTab).toHaveAttribute("aria-selected", "true"));
+  });
+
+  it("copies commands through @angleos/ui CopyButton", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<Home />);
+    const copyButton = screen.getByRole("button", { name: "Copy install command" });
+    fireEvent.click(copyButton);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("npx -y filmkit setup"));
+  });
+
+  it("loads @angleos/ui styles and a Night theme that passes token and contrast checks", () => {
+    const globals = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(globals).toContain('@import "@angleos/ui/styles.css";');
+    expect(globals).toContain('@import "@angleos/brand/theme.css";');
+    expect(globals).not.toMatch(/--color-muted\s*:/);
+
+    const req = createRequire(import.meta.url);
+    const themeCss = readFileSync(req.resolve("@angleos/brand/theme.css"), "utf8");
+    expect(checkThemeTokens(themeCss, { extraSelectors: [".angle-night"] })).toEqual([]);
+    expect(checkThemeContrast(themeCss, { selectors: [":root", ".dark", ".angle-night"] })).toEqual(
+      [],
+    );
   });
 
   it("has no axe violations (contrast is Lighthouse's job: jsdom has no layout)", async () => {

@@ -1,3 +1,4 @@
+import { Grid, Heading, HStack, Stack, Text, VStack, Wrap } from "@angleos/ui";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { Beat } from "@/components/beat";
 import { CopyCommand } from "@/components/copy-command";
@@ -31,8 +32,13 @@ export default function Home() {
   const hook = examples.find((e) => e.id === "hook");
   return (
     <>
-      <header className="site-header">
-        <nav aria-label="Main" className="shell flex h-14 items-center gap-4 sm:h-16 sm:gap-6">
+      <VStack as="header" className="site-header">
+        <HStack
+          as="nav"
+          aria-label="Main"
+          gap={{ base: "md", sm: "lg" }}
+          className="shell h-14 sm:h-16"
+        >
           <a
             href="#top"
             className="min-w-0 text-[16px] min-[380px]:text-[19px] sm:text-[22px]"
@@ -40,58 +46,72 @@ export default function Home() {
           >
             <Lockup />
           </a>
-          <ul className="ml-auto hidden items-center gap-7 whitespace-nowrap text-[14px] text-muted lg:flex">
+          <HStack
+            as="ul"
+            className="ml-auto hidden gap-7 whitespace-nowrap text-[14px] text-muted-foreground lg:flex"
+          >
             {NAV.map(([href, label]) => (
-              <li key={href}>
+              <Text as="li" key={href} className="text-[14px]">
                 <a className="nav-link" href={href}>
                   {label}
                 </a>
-              </li>
+              </Text>
             ))}
-          </ul>
+          </HStack>
           <a href="#install" className="btn-pear ml-auto shrink-0 lg:ml-0">
             Install
           </a>
-        </nav>
-      </header>
+        </HStack>
+      </VStack>
 
-      <main id="main">
-        <section id="top" aria-labelledby="hero-title" className="hero">
-          <div className="shell grid grid-cols-1 gap-12 pt-12 pb-16 sm:pt-16 sm:pb-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-16 lg:pt-24 lg:pb-28">
-            <div className="min-w-0">
-              <p className="kicker mb-5 sm:mb-6">
-                <span aria-hidden="true" className="tick" />A brief in · every format out
-              </p>
-              <h1
+      <VStack as="main" id="main">
+        <VStack as="section" id="top" aria-labelledby="hero-title" className="hero">
+          <Grid
+            columns={1}
+            gap={{ base: "2xl", lg: "3xl" }}
+            className="shell pt-12 pb-16 sm:pt-16 sm:pb-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:pt-24 lg:pb-28"
+          >
+            <VStack className="min-w-0">
+              <Text as="p" className="kicker mb-5 text-[12px] sm:mb-6">
+                <Text as="span" aria-hidden="true" className="tick" />A brief in · every format out
+              </Text>
+              <Heading
+                level={1}
                 id="hero-title"
-                className="display text-[clamp(2.75rem,11.5vw,6.6rem)] lg:text-[clamp(4.5rem,7vw,6.6rem)]"
+                className="display text-[clamp(2.75rem,11.5vw,6.6rem)] leading-[1.02] tracking-[-0.035em] lg:text-[clamp(4.5rem,7vw,6.6rem)]"
               >
-                Your agent makes the <span className="text-pear">film.</span>
-              </h1>
-              <p className="lead mt-6 sm:mt-7">
+                Your agent makes the{" "}
+                <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                  film.
+                </Text>
+              </Heading>
+              <Text
+                tone="muted"
+                className="lead mt-6 text-[17px] leading-[1.6] sm:mt-7 sm:text-[19px] sm:leading-[1.55]"
+              >
                 Write a brief. Your agent builds the film from scenes with taste, checks every
                 format, looks at its own frames and renders it, with sound and captions. You review
                 it like code.
-              </p>
-              <div className="mt-8 flex max-w-[34rem] flex-col gap-4 sm:mt-9">
+              </Text>
+              <VStack gap="md" className="mt-8 max-w-[34rem] sm:mt-9">
                 <CopyCommand command="npx -y filmkit setup" label="install command" />
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[15px]">
+                <Wrap className="gap-x-6 gap-y-3 text-[15px]">
                   <a href="#install" className="link-arrow">
                     Or paste one prompt into your agent
                     <ArrowDown className="size-4" aria-hidden="true" />
                   </a>
-                  <a href={REPO_URL} className="link-arrow text-muted">
+                  <a href={REPO_URL} className="link-arrow text-muted-foreground">
                     GitHub
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </a>
-                </div>
-              </div>
-            </div>
-            <div className="rise min-w-0 lg:pt-12">
+                </Wrap>
+              </VStack>
+            </VStack>
+            <VStack className="rise min-w-0 lg:pt-12">
               <FormatSwitcher />
-            </div>
-          </div>
-        </section>
+            </VStack>
+          </Grid>
+        </VStack>
 
         <Beat
           id="examples"
@@ -100,7 +120,10 @@ export default function Home() {
           kicker="Examples"
           title={
             <>
-              Made with the kit. <span className="text-pear">Every frame.</span>
+              Made with the kit.{" "}
+              <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                Every frame.
+              </Text>
             </>
           }
         >
@@ -119,32 +142,47 @@ export default function Home() {
               label="Angle Filmkit's teaser: the Angle Filmkit lockup, 'Your agent makes the film.', and four format frames, 16:9, 1:1, 4:5 and 9:16, over the brand lines."
             />
           </Viewfinder>
-          <div className="examples-grid">
-            <ul className="examples-landscape">
+          <Grid
+            columns={1}
+            className="gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_270px] lg:items-start"
+          >
+            <Grid as="ul" columns={{ base: 1, sm: 2 }} className="gap-x-8 gap-y-11">
               {landscape.map((e) => (
-                <li key={e.id} className="min-w-0">
+                <VStack as="li" key={e.id} className="min-w-0">
                   <ExampleFilm {...e} />
-                </li>
+                </VStack>
               ))}
-              <li className="min-w-0">
+              <VStack as="li" className="min-w-0">
                 <a href="#install" className="your-film group">
-                  <span className="display text-[clamp(1.6rem,6vw,2.1rem)] text-ink">
-                    Your film <span className="text-pear">here.</span>
-                  </span>
-                  <span className="inline-flex items-center justify-center gap-2 text-[15px] text-muted transition-colors group-hover:text-pear">
+                  <Text
+                    as="span"
+                    className="display text-[clamp(1.6rem,6vw,2.1rem)] leading-[1.02] tracking-[-0.035em] text-ink"
+                  >
+                    Your film{" "}
+                    <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                      here.
+                    </Text>
+                  </Text>
+                  <Text
+                    as="span"
+                    tone="muted"
+                    className="inline-flex items-center justify-center gap-2 text-[15px] transition-colors group-hover:text-pear"
+                  >
                     Paste one prompt into your agent
                     <ArrowRight className="size-4" aria-hidden="true" />
-                  </span>
+                  </Text>
                 </a>
-              </li>
-            </ul>
+              </VStack>
+            </Grid>
             {hook && (
-              <div className="examples-vertical">
+              <VStack className="examples-vertical">
                 <ExampleFilm {...hook} />
-              </div>
+              </VStack>
             )}
-          </div>
-          <p className="footnote mt-12">Example data. Each film is a few dozen lines of HTML.</p>
+          </Grid>
+          <Text tone="muted" className="footnote mt-12 text-[12px] tracking-[0.08em]">
+            Example data. Each film is a few dozen lines of HTML.
+          </Text>
         </Beat>
 
         <Beat
@@ -154,32 +192,52 @@ export default function Home() {
           kicker="How it works"
           title={
             <>
-              A brief in. <span className="text-pear">A film out.</span>
+              A brief in.{" "}
+              <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                A film out.
+              </Text>
             </>
           }
           className="bg-night-2"
         >
-          <ol className="grid grid-cols-1 gap-px overflow-hidden rounded-[8px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+          <Grid
+            as="ol"
+            columns={{ base: 1, sm: 2, lg: 3 }}
+            className="gap-px overflow-hidden rounded-[8px] border border-line bg-line"
+          >
             {steps.map((s, i) => (
-              <li key={s.title} className="flex flex-col gap-3 bg-night-2 p-6 sm:p-7">
-                <span className="flex items-center justify-between font-mono text-[12px] tracking-[0.14em] text-muted">
-                  <span className="text-pear">{String(i + 1).padStart(2, "0")}</span>
-                  <span aria-hidden="true" className="tabular-nums">
+              <VStack as="li" key={s.title} gap="sm" className="bg-night-2 p-6 sm:p-7">
+                <HStack
+                  justify="between"
+                  className="font-mono text-[12px] tracking-[0.14em] text-muted-foreground"
+                >
+                  <Text as="span" className="text-[12px] text-pear">
+                    {String(i + 1).padStart(2, "0")}
+                  </Text>
+                  <Text as="span" aria-hidden="true" className="text-[12px] tabular-nums">
                     {s.tc}
-                  </span>
-                </span>
-                <h3 className="text-[21px] font-semibold tracking-[-0.02em] text-ink sm:text-[22px]">
+                  </Text>
+                </HStack>
+                <Heading
+                  level={3}
+                  className="text-[21px] font-semibold tracking-[-0.02em] text-ink sm:text-[22px]"
+                >
                   {s.title}
-                </h3>
-                <p className="body-sm">{s.body}</p>
-              </li>
+                </Heading>
+                <Text tone="muted" className="body-sm text-[15px] leading-[1.65]">
+                  {s.body}
+                </Text>
+              </VStack>
             ))}
-          </ol>
-          <p className="body mt-8 max-w-[48rem]">
+          </Grid>
+          <Text
+            tone="muted"
+            className="body mt-8 max-w-[48rem] text-[16px] leading-[1.65] sm:text-[17px]"
+          >
             It's the workflow that made Angle's launch film, eight feature clips and three vertical
             hooks, written down as a skill your agent follows:{" "}
             <code className="font-mono text-[0.92em] text-ink">skills/filmkit/SKILL.md</code>.
-          </p>
+          </Text>
         </Beat>
 
         <Beat
@@ -189,42 +247,65 @@ export default function Home() {
           kicker="Built for agents"
           title={
             <>
-              Your agent drives. <span className="text-pear">It sees its own frames.</span>
+              Your agent drives.{" "}
+              <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                It sees its own frames.
+              </Text>
             </>
           }
         >
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-16">
-            <div className="min-w-0">
-              <p className="body mb-7 max-w-[38rem]">
+          <Grid
+            columns={1}
+            gap={{ base: "2xl", lg: "3xl" }}
+            className="lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+          >
+            <VStack className="min-w-0">
+              <Text
+                tone="muted"
+                className="body mb-7 max-w-[38rem] text-[16px] leading-[1.65] sm:text-[17px]"
+              >
                 Filmkit is an MCP server, a CLI and a skill. Snapshots and contact sheets come back
                 as images, so the model looks at what it made, catches the caption that collides in
                 9:16, and fixes it before you see it.
-              </p>
-              <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-[8px] border border-line bg-line min-[480px]:grid-cols-2">
+              </Text>
+              <Grid
+                as="dl"
+                columns={1}
+                className="gap-px overflow-hidden rounded-[8px] border border-line bg-line min-[480px]:grid-cols-2"
+              >
                 {tools.map(([name, what]) => (
-                  <div key={name} className="flex flex-col gap-1 bg-night px-5 py-4">
-                    <dt className="font-mono text-[14px] text-pear">{name}</dt>
-                    <dd className="text-[15px] text-muted">{what}</dd>
-                  </div>
+                  <VStack key={name} gap="2xs" className="bg-night px-5 py-4">
+                    <Text as="dt" className="font-mono text-[14px] text-pear">
+                      {name}
+                    </Text>
+                    <Text as="dd" tone="muted" className="text-[15px]">
+                      {what}
+                    </Text>
+                  </VStack>
                 ))}
-              </dl>
-            </div>
-            <div className="min-w-0">
-              <h3 className="kicker mb-5">Set up for you in</h3>
-              <ul className="flex flex-wrap gap-2">
+              </Grid>
+            </VStack>
+            <VStack className="min-w-0">
+              <Heading
+                level={3}
+                className="kicker mb-5 text-[12px] font-normal tracking-[0.16em] text-muted-foreground"
+              >
+                Set up for you in
+              </Heading>
+              <Wrap as="ul" gap="xs">
                 {agentApps.map((a) => (
-                  <li key={a} className="chip">
+                  <Text as="li" key={a} className="chip text-[14px]">
                     {a}
-                  </li>
+                  </Text>
                 ))}
-              </ul>
-              <p className="body-sm mt-6">
+              </Wrap>
+              <Text tone="muted" className="body-sm mt-6 text-[15px] leading-[1.65]">
                 <code className="font-mono text-ink">filmkit setup</code> finds the agent tools on
                 your machine and registers the server and skill in each, keeping a backup of every
                 config. Undo it with <code className="font-mono text-ink">--remove</code>.
-              </p>
-            </div>
-          </div>
+              </Text>
+            </VStack>
+          </Grid>
         </Beat>
 
         <Beat
@@ -234,21 +315,33 @@ export default function Home() {
           kicker="The kit"
           title={
             <>
-              Taste, <span className="text-pear">built in.</span>
+              Taste,{" "}
+              <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                built in.
+              </Text>
             </>
           }
           className="bg-night-2"
         >
-          <ul className="grid grid-cols-1 gap-x-10 gap-y-10 sm:grid-cols-2 sm:gap-y-12 lg:grid-cols-3">
+          <Grid
+            as="ul"
+            columns={{ base: 1, sm: 2, lg: 3 }}
+            className="gap-x-10 gap-y-10 sm:gap-y-12"
+          >
             {kit.map((k) => (
-              <li key={k.title} className="kit-item">
-                <h3 className="mb-2.5 text-[19px] font-semibold tracking-[-0.02em] text-ink sm:text-[20px]">
+              <VStack as="li" key={k.title} className="kit-item">
+                <Heading
+                  level={3}
+                  className="mb-2.5 text-[19px] font-semibold tracking-[-0.02em] text-ink sm:text-[20px]"
+                >
                   {k.title}
-                </h3>
-                <p className="body-sm">{k.body}</p>
-              </li>
+                </Heading>
+                <Text tone="muted" className="body-sm text-[15px] leading-[1.65]">
+                  {k.body}
+                </Text>
+              </VStack>
             ))}
-          </ul>
+          </Grid>
         </Beat>
 
         <Beat
@@ -258,62 +351,80 @@ export default function Home() {
           kicker="Install"
           title={
             <>
-              One line. <span className="text-pear">Or one prompt.</span>
+              One line.{" "}
+              <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+                Or one prompt.
+              </Text>
             </>
           }
         >
           <InstallTabs paths={installPaths(prompt)} />
-          <p className="body-sm mt-10">
+          <Text tone="muted" className="body-sm mt-10 text-[15px] leading-[1.65]">
             Needs Node 20+ and ffmpeg, and the installer handles both. Questions and source on{" "}
             <a className="text-link" href={REPO_URL}>
               GitHub
             </a>
             .
-          </p>
+          </Text>
         </Beat>
-      </main>
+      </VStack>
 
-      <footer className="border-t border-line">
-        <div className="shell flex flex-col gap-10 py-16 sm:py-20">
-          <p className="kicker">
-            <span className="text-pear">06</span>
-            <span aria-hidden="true" className="h-px w-8 bg-line" />
-            <span>End card</span>
-            <span aria-hidden="true" className="ml-auto hidden tabular-nums sm:inline">
+      <VStack as="footer" className="border-t border-line">
+        <VStack className="shell gap-10 py-16 sm:py-20">
+          <Text as="p" className="kicker text-[12px]">
+            <Text as="span" className="text-[12px] text-pear">
+              06
+            </Text>
+            <Text as="span" aria-hidden="true" className="h-px w-8 bg-line" />
+            <Text as="span" className="text-[12px]">
+              End card
+            </Text>
+            <Text
+              as="span"
+              aria-hidden="true"
+              className="ml-auto hidden text-[12px] tabular-nums sm:inline"
+            >
               00:00:56:00
-            </span>
-          </p>
-          <p className="display max-w-[14ch] text-[clamp(2.4rem,9vw,4.6rem)]">
-            Brief in. <span className="text-pear">Film out.</span>
-          </p>
-          <div className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex flex-col gap-3">
-              <span className="text-[20px] min-[380px]:text-[24px] sm:text-[26px]">
+            </Text>
+          </Text>
+          <Text className="display max-w-[14ch] text-[clamp(2.4rem,9vw,4.6rem)] leading-[1.02] tracking-[-0.035em] text-ink">
+            Brief in.{" "}
+            <Text as="span" className="text-[1em] leading-[inherit] text-pear">
+              Film out.
+            </Text>
+          </Text>
+          <Stack
+            direction={{ base: "column", sm: "row" }}
+            gap="xl"
+            className="sm:items-end sm:justify-between"
+          >
+            <VStack gap="sm">
+              <Text as="span" className="text-[20px] min-[380px]:text-[24px] sm:text-[26px]">
                 <Lockup />
-              </span>
-              <span className="text-[14px] text-muted">
+              </Text>
+              <Text as="span" tone="muted" className="text-[14px]">
                 Made by Angle: private AI on open models.
-              </span>
-            </div>
-            <ul className="flex flex-wrap gap-x-6 gap-y-3 text-[14px] text-muted">
-              <li>
+              </Text>
+            </VStack>
+            <Wrap as="ul" className="gap-x-6 gap-y-3 text-[14px] text-muted-foreground">
+              <Text as="li" className="text-[14px]">
                 <a className="nav-link" href={REPO_URL}>
                   GitHub
                 </a>
-              </li>
-              <li>
+              </Text>
+              <Text as="li" className="text-[14px]">
                 <a className="nav-link" href={`${REPO_URL}/blob/master/LICENSE`}>
                   MIT licence
                 </a>
-              </li>
-            </ul>
-          </div>
-          <p className="border-t border-line pt-6 text-[13px] leading-relaxed text-muted">
+              </Text>
+            </Wrap>
+          </Stack>
+          <Text tone="muted" className="border-t border-line pt-6 text-[13px] leading-relaxed">
             © 2026 Angle. Angle and the Angle logo are trademarks of Angle. Filmkit's code is
             MIT-licensed.
-          </p>
-        </div>
-      </footer>
+          </Text>
+        </VStack>
+      </VStack>
     </>
   );
 }
@@ -336,7 +447,7 @@ function ExampleFilm({
   const height = vertical ? 960 : 540;
   const smallWidth = vertical ? 280 : 480;
   return (
-    <figure className="flex flex-col gap-4">
+    <VStack as="figure" gap="md">
       <Viewfinder>
         <FilmStill
           poster={asset(`/media/${id}.webp`)}
@@ -356,10 +467,15 @@ function ExampleFilm({
           label={label}
         />
       </Viewfinder>
-      <figcaption className="text-[15px] leading-relaxed">
-        <span className="font-semibold text-ink">{title}</span>
-        <span className="text-muted"> · {note}</span>
-      </figcaption>
-    </figure>
+      <Text as="figcaption" className="text-[15px] leading-relaxed">
+        <Text as="span" className="text-[15px] font-semibold text-ink">
+          {title}
+        </Text>
+        <Text as="span" tone="muted" className="text-[15px]">
+          {" "}
+          · {note}
+        </Text>
+      </Text>
+    </VStack>
   );
 }
