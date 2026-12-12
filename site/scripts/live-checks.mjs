@@ -1,6 +1,7 @@
 // Live checks run after `wrangler deploy` in site.yml: first against filmkit-staging.anglehq.net (gating production),
 // then against filmkit.anglehq.net. Also provides `--account-id` so wrangler can deploy with a zone-scoped API token
-// without calling /memberships.
+// without calling /memberships. Retries LIVE_CHECK_TRIES times (default 18) sleeping LIVE_CHECK_DELAY_MS ms (default
+// 10000) between tries while a newly attached Worker custom domain or cert propagates.
 //   node scripts/live-checks.mjs [out] [https://filmkit.anglehq.net]
 //   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --account-id
 import { promises as dns, lookup as systemLookup } from "node:dns";
