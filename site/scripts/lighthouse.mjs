@@ -57,6 +57,33 @@ export function reportedWebMcpTools(lhr) {
   return sections.flatMap((section) => section.value?.items ?? []).map((row) => row.tool);
 }
 
+/** Returns every non-root request URL in Lighthouse's `network-dependency-tree-insight` chains. */
+export function networkDependencyChildUrls(audit) {
+  const tree = (audit?.details?.items ?? []).find((item) => item?.value?.type === "network-tree")
+    ?.value?.chains;
+  if (!tree || typeof tree !== "object") return [];
+  const urls = [];
+  const walkChildren = (children) => {
+    if (!children || typeof children !== "object") return;
+    for (const node of Object.values(children)) {
+      if (typeof node?.url === "string") urls.push(node.url);
+      walkChildren(node?.children);
+    }
+  };
+  for (const root of Object.values(tree)) {
+    walkChildren(root?.children);
+  }
+  return urls;
+}
+
+function isBeaconUrl(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname === BEACON_HOST;
+  } catch {
+    return false;
+  }
+}
+
 /** Evaluates a single Lighthouse report against its form-factor budgets, insights and agentic assertions. */
 export function evaluateReport(lhr, formFactor, { perfWarnOnly = false } = {}) {
   const errors = [];
@@ -79,6 +106,22 @@ export function evaluateReport(lhr, formFactor, { perfWarnOnly = false } = {}) {
     if (!audit) {
       errors.push(`${formFactor}: insight "${id}" missing`);
     } else if (audit.score !== 1) {
+      if (id === "network-dependency-tree-insight") {
+        // Cloudflare Web Analytics injects `<script type="module" src="https://static.cloudflareinsights.com/...">` at
+        // the edge on browser requests; Chrome fetches module scripts at High priority, which makes Lighthouse's
+        // NetworkDependencyTree fail even when the host is mapped to ~NOTFOUND. Pass only if every critical child is
+        // that beacon and the audit emitted no warnings; any other child (or missing details) still fails.
+        const children = networkDependencyChildUrls(audit);
+        if (children.length > 0 && children.every(isBeaconUrl) && !audit.warnings?.length) {
+          continue;
+        }
+        const nonBeacon = children.filter((url) => !isBeaconUrl(url));
+        const detail = nonBeacon.length > 0 ? `, chains: ${nonBeacon.join(", ")}` : "";
+        errors.push(
+          `${formFactor}: ${id} failed (score=${audit.score}${audit.displayValue ? `, ${audit.displayValue}` : ""}${detail})`,
+        );
+        continue;
+      }
       errors.push(
         `${formFactor}: ${id} failed (score=${audit.score}${audit.displayValue ? `, ${audit.displayValue}` : ""})`,
       );

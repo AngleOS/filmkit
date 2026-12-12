@@ -295,6 +295,84 @@ describe("lighthouse gate evaluation", () => {
       "--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND,MAP filmkit.anglehq.net 104.21.94.211",
     );
   });
+
+  it("allows network-dependency-tree-insight score=0 only when the sole child is Cloudflare's edge beacon", () => {
+    const makeTree = (children: Record<string, unknown>, warnings?: string[]) => ({
+      score: 0,
+      ...(warnings ? { warnings } : {}),
+      details: {
+        type: "list",
+        items: [
+          {
+            type: "list-section",
+            value: {
+              type: "network-tree",
+              chains: {
+                doc: {
+                  url: "https://filmkit.anglehq.net/",
+                  children,
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    // Edge-injected Cloudflare Web Analytics beacon only -> passes.
+    const beaconOnly = passingReport();
+    beaconOnly.audits["network-dependency-tree-insight"] = makeTree({
+      beacon: {
+        url: "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78",
+        children: {},
+      },
+    });
+    expect(evaluateReport(beaconOnly, "mobile")).toEqual({ errors: [], warnings: [] });
+    expect(evaluateReport(beaconOnly, "desktop")).toEqual({ errors: [], warnings: [] });
+
+    // Beacon PLUS a first-party critical dependency -> must still fail and name the first-party URL.
+    const mixed = passingReport();
+    mixed.audits["network-dependency-tree-insight"] = makeTree({
+      beacon: { url: "https://static.cloudflareinsights.com/beacon.min.js/v1", children: {} },
+      css: { url: "https://filmkit.anglehq.net/_next/static/chunks/app.css", children: {} },
+    });
+    const mixedVerdict = evaluateReport(mixed, "mobile");
+    expect(mixedVerdict.errors).toHaveLength(1);
+    expect(mixedVerdict.errors[0]).toContain("network-dependency-tree-insight");
+    expect(mixedVerdict.errors[0]).toContain(
+      "https://filmkit.anglehq.net/_next/static/chunks/app.css",
+    );
+
+    // Lookalike hostname or nested non-beacon descendant -> must fail.
+    const lookalike = passingReport();
+    lookalike.audits["network-dependency-tree-insight"] = makeTree({
+      spoof: { url: "https://static.cloudflareinsights.com.evil.example/x.js", children: {} },
+    });
+    expect(evaluateReport(lookalike, "desktop").errors).toHaveLength(1);
+
+    const nested = passingReport();
+    nested.audits["network-dependency-tree-insight"] = makeTree({
+      beacon: {
+        url: "https://static.cloudflareinsights.com/beacon.min.js/v1",
+        children: {
+          other: { url: "https://cdn.example.com/extra.js", children: {} },
+        },
+      },
+    });
+    expect(evaluateReport(nested, "desktop").errors).toHaveLength(1);
+
+    // Missing details / empty children / warnings -> fail closed.
+    const empty = passingReport();
+    empty.audits["network-dependency-tree-insight"] = { score: 0 };
+    expect(evaluateReport(empty, "mobile").errors).toHaveLength(1);
+
+    const warned = passingReport();
+    warned.audits["network-dependency-tree-insight"] = makeTree(
+      { beacon: { url: "https://static.cloudflareinsights.com/beacon.min.js/v1", children: {} } },
+      ["More than 4 preconnect connections were found."],
+    );
+    expect(evaluateReport(warned, "mobile").errors).toHaveLength(1);
+  });
 });
 
 describe("wrangler.jsonc", () => {
