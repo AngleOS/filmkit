@@ -1,0 +1,12 @@
+# Sandboxed generators run by `angle-gen` after merging files marked `merge=angle-generated` in `.gitattributes`.
+[generators.npm-lock]
+toolchain = "node"
+run = "npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
+timeout = 300
+
+# `site/package.json` pins `pnpm@10.27.0` in `packageManager`; `corepack` fetches it from `COREPACK_NPM_REGISTRY`.
+[generators.pnpm-lock-site]
+toolchain = "node"
+dir = "site"
+run = "corepack pnpm install --lockfile-only --ignore-scripts"
+timeout = 300

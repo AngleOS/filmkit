@@ -1,0 +1,3 @@
+# Derived lockfiles: take the base's copy on merge and regenerate with `angle-gen` (.angle/generators.toml).
+package-lock.json merge=angle-generated generated=npm-lock
+site/pnpm-lock.yaml merge=angle-generated generated=pnpm-lock-site
