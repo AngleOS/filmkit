@@ -2,7 +2,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CACHE, cspHash, headersFile, STAGING } from "../../scripts/headers.mjs";
+import {
+  CACHE,
+  coalesceNextFlightScripts,
+  cspHash,
+  headersFile,
+  inlineScripts,
+  MAX_HEADER_LINE_LENGTH,
+  STAGING,
+} from "../../scripts/headers.mjs";
 import {
   EXPECTED_WEBMCP_TOOLS,
   evaluateReport,
@@ -10,7 +18,12 @@ import {
   REQUIRED_INSIGHTS,
 } from "../../scripts/lighthouse.mjs";
 import { blockedScripts, check } from "../../scripts/live-checks.mjs";
-import { matches, parseHeaders, serve } from "../../scripts/serve.mjs";
+import {
+  applyHeaderRules,
+  DEFAULT_CACHE_CONTROL,
+  parseHeaders,
+  serve,
+} from "../../scripts/serve.mjs";
 
 const tempDirs: string[] = [];
 
@@ -20,16 +33,48 @@ afterEach(async () => {
   }
 });
 
-describe("_headers and serve.mjs", () => {
-  it("emits immutable cache for /_next/static/*, short-lived HTML, ARD headers and staging noindex", () => {
+describe("_headers, flight coalescing and serve.mjs", () => {
+  it("coalesces many streamed Next.js flight scripts into one script while preserving non-flight scripts", () => {
+    const chunks = [
+      "<script>(self.__next_f=self.__next_f||[]).push([0])</script>",
+      ...Array.from(
+        { length: 40 },
+        (_, i) => `<script>self.__next_f.push([1,"chunk-${i}"])</script>`,
+      ),
+    ];
+    const html = `<!doctype html><html><head><script type="application/ld+json">{"@type":"SoftwareApplication"}</script></head><body><script id="_R_">(globalThis["TURBOPACK"]=[]).push({})</script>${chunks.join("")}</body></html>`;
+
+    const coalesced = coalesceNextFlightScripts(html);
+    const scripts = inlineScripts(coalesced);
+    // Only _R_ and the single coalesced __next_f script remain; JSON-LD is skipped.
+    expect(scripts).toHaveLength(2);
+    expect(scripts[0]).toContain('globalThis["TURBOPACK"]');
+    expect(scripts[1]).toContain("(self.__next_f=self.__next_f||[]).push([0])");
+    expect(scripts[1]).toContain('self.__next_f.push([1,"chunk-0"])');
+    expect(scripts[1]).toContain('self.__next_f.push([1,"chunk-39"])');
+
+    const text = headersFile({ scripts: scripts.map(cspHash) });
+    for (const line of text.split("\n")) {
+      expect(line.length).toBeLessThanOrEqual(MAX_HEADER_LINE_LENGTH);
+    }
+  });
+
+  it("rejects _headers output with any line longer than Wrangler's 2,000-char limit", () => {
+    const tooManyHashes = Array.from({ length: 40 }, (_, i) => cspHash(`script-${i}`));
+    expect(() => headersFile({ scripts: tooManyHashes })).toThrow(/2000-char limit/);
+  });
+
+  it("emits immutable cache for /_next/static/* without duplicate Cache-Control on /*, ARD headers and staging noindex", () => {
     const hash = cspHash("self.__next_f.push([1])");
     const text = headersFile({ scripts: [hash] });
     const rules = parseHeaders(text);
+
+    // `/*` must not set Cache-Control, otherwise Cloudflare Workers comma-appends it onto narrower rules.
+    const rootRule = rules.find((r) => r.pattern === "/*");
+    expect(rootRule?.headers["Cache-Control"]).toBeUndefined();
+
     const headersFor = (path: string, host = "filmkit.anglehq.net") =>
-      Object.assign(
-        {},
-        ...rules.filter((r) => matches(r.pattern, path, host)).map((r) => r.headers),
-      );
+      applyHeaderRules(rules, path, host, { "Cache-Control": DEFAULT_CACHE_CONTROL });
 
     const home = headersFor("/");
     expect(home["Cache-Control"]).toBe(CACHE.html);
@@ -40,19 +85,37 @@ describe("_headers and serve.mjs", () => {
 
     expect(headersFor("/_next/static/chunks/app.js")["Cache-Control"]).toBe(CACHE.immutable);
     expect(headersFor("/media/teaser.webp")["Cache-Control"]).toBe(CACHE.media);
+    expect(headersFor("/icon.svg")["Cache-Control"]).toBe(CACHE.icons);
+    expect(headersFor("/og.png")["Cache-Control"]).toBe(CACHE.icons);
     expect(headersFor("/.well-known/ard.json")["Access-Control-Allow-Origin"]).toBe("*");
     expect(headersFor("/llms.txt")["Content-Type"]).toBe("text/plain; charset=utf-8");
     expect(headersFor("/", STAGING)["X-Robots-Tag"]).toBe("noindex");
   });
 
-  it("serves static files with _headers rules, gzip and 404 page, and passes live-checks", async () => {
+  it("mirrors Cloudflare Workers append-on-duplicate semantics when two _headers rules set the same header", () => {
+    const duplicateRules = parseHeaders(`/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+`);
+    const merged = applyHeaderRules(duplicateRules, "/_next/static/chunks/a.js", "localhost", {
+      "Cache-Control": DEFAULT_CACHE_CONTROL,
+    });
+    expect(merged["Cache-Control"]).toBe(
+      "public, max-age=0, must-revalidate, public, max-age=31536000, immutable",
+    );
+  });
+
+  it("serves static files with _headers rules, gzip and 404 page, and passes live-checks even with CSS url()", async () => {
     const dir = await mkdtemp(join(tmpdir(), "filmkit-site-"));
     tempDirs.push(dir);
     await mkdir(join(dir, "_next/static/chunks"), { recursive: true });
     await mkdir(join(dir, ".well-known"), { recursive: true });
 
     const scriptBody = "self.__next_f.push([1])";
-    const html = `<!doctype html><html><head><script src="/_next/static/chunks/a.js"></script><script>${scriptBody}</script></head><body>ok</body></html>`;
+    // Include an unquoted CSS url(/_next/static/...) before <script src=...> so live-checks proves it reads href/src.
+    const html = `<!doctype html><html><head><style>@font-face{src:url(/_next/static/media/fake.woff2)}</style><script src="/_next/static/chunks/a.js"></script><script>${scriptBody}</script></head><body>ok</body></html>`;
     await writeFile(join(dir, "index.html"), html);
     await writeFile(join(dir, "404.html"), "<!doctype html><html><body>404</body></html>");
     await writeFile(join(dir, "_next/static/chunks/a.js"), "console.log(1);");

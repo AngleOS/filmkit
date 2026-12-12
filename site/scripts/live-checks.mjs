@@ -11,7 +11,7 @@ import https from "node:https";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { cspHash, inlineScripts } from "./headers.mjs";
-import { matches, parseHeaders } from "./serve.mjs";
+import { applyHeaderRules, DEFAULT_CACHE_CONTROL, parseHeaders } from "./serve.mjs";
 
 export const ZONE = "anglehq.net";
 const CF_API = "https://api.cloudflare.com/client/v4";
@@ -187,10 +187,7 @@ export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
 
   const rules = parseHeaders(await readFile(join(outDir, "_headers"), "utf8"));
   const headersFor = (path) =>
-    Object.assign(
-      {},
-      ...rules.filter((r) => matches(r.pattern, path, hostname)).map((r) => r.headers),
-    );
+    applyHeaderRules(rules, path, hostname, { "Cache-Control": DEFAULT_CACHE_CONTROL });
   const assertHeaders = (path, response) => {
     for (const [name, value] of Object.entries(headersFor(path))) {
       const got = response.headers.get(name);
@@ -220,7 +217,7 @@ export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
     failures.push(`/ as a browser gets it ${problem}`);
   }
 
-  const staticAsset = builtHtml.match(/\/_next\/static\/[^"'\s<>]+/)?.[0];
+  const staticAsset = builtHtml.match(/(?:href|src)=["'](\/_next\/static\/[^"'\s<>)]+)["']/)?.[1];
   if (!staticAsset) {
     failures.push("could not find a /_next/static/* asset in index.html");
   } else {
