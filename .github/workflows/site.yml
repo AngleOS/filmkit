@@ -107,7 +107,7 @@ jobs:
 
   # Staging before production on Cloudflare Workers static assets (D-20261212-203-delegated).
   # Uses a master-only `cloudflare` GitHub Environment so secrets never exist on PRs, and passes CLOUDFLARE_API_TOKEN
-  # only to the account-id lookup and wrangler deploy steps (never npm ci / pnpm install / pnpm build).
+  # only to the account-id lookup, legacy CNAME cleanup, and wrangler deploy steps (never npm ci / pnpm install / pnpm build).
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: check
@@ -144,6 +144,13 @@ jobs:
         run: pnpm exec wrangler deploy --env staging
       - name: Check staging
         run: node scripts/live-checks.mjs out https://filmkit-staging.anglehq.net
+      # Cloudflare's Workers Custom Domains API rejects an existing unproxied CNAME (filmkit.anglehq.net ->
+      # angleos.github.io from GitHub Pages) with error 100117 even when wrangler sends override_existing_dns_record=true.
+      # Clearing only that CNAME right after staging passes lets wrangler attach filmkit.anglehq.net; no-op afterward.
+      - name: Clear legacy GitHub Pages CNAME (filmkit.anglehq.net)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/live-checks.mjs --clear-legacy-cname
       - name: Deploy to production (filmkit.anglehq.net)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

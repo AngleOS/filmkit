@@ -1,9 +1,13 @@
 // Live checks run after `wrangler deploy` in site.yml: first against filmkit-staging.anglehq.net (gating production),
-// then against filmkit.anglehq.net. Also provides `--account-id` so wrangler can deploy with a zone-scoped API token
-// without calling /memberships. Retries LIVE_CHECK_TRIES times (default 18) sleeping LIVE_CHECK_DELAY_MS ms (default
-// 10000) between tries while a newly attached Worker custom domain or cert propagates.
+// then against filmkit.anglehq.net. Also provides `--account-id` (so wrangler can deploy with a zone-scoped API token
+// without calling /memberships) and `--clear-legacy-cname` (deletes only the legacy GitHub Pages CNAME
+// `filmkit.anglehq.net -> angleos.github.io`, which Cloudflare's Workers Custom Domains API rejects with 100117 even
+// when wrangler passes `override_existing_dns_record=true`; idempotent no-op after cut-over). Retries LIVE_CHECK_TRIES
+// times (default 18) sleeping LIVE_CHECK_DELAY_MS ms (default 10000) between tries while a newly attached Worker custom
+// domain or cert propagates.
 //   node scripts/live-checks.mjs [out] [https://filmkit.anglehq.net]
 //   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --account-id
+//   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --clear-legacy-cname
 import { promises as dns, lookup as systemLookup } from "node:dns";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
@@ -14,6 +18,8 @@ import { cspHash, inlineScripts } from "./headers.mjs";
 import { applyHeaderRules, DEFAULT_CACHE_CONTROL, parseHeaders } from "./serve.mjs";
 
 export const ZONE = "anglehq.net";
+export const PROD_HOST = "filmkit.anglehq.net";
+export const LEGACY_PAGES_TARGET = "angleos.github.io";
 const CF_API = "https://api.cloudflare.com/client/v4";
 
 export const AGENT_FILES = {
@@ -31,20 +37,69 @@ const BROWSER = {
 
 const DEFAULT_PORT = { "http:": "80", "https:": "443" };
 
-/** Looks up the Cloudflare account ID for `zoneName` using a zone-scoped API token. */
-export async function lookupAccountId(token, zoneName = ZONE, fetchImpl = fetch) {
-  const res = await fetchImpl(`${CF_API}/zones?name=${encodeURIComponent(zoneName)}`, {
+async function cfApi(token, path, { method = "GET", fetchImpl = fetch } = {}) {
+  const res = await fetchImpl(`${CF_API}${path}`, {
+    method,
     headers: { Authorization: `Bearer ${token}` },
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.success === false) {
-    throw new Error(
-      `GET /zones?name=${zoneName}: ${res.status} ${JSON.stringify(json.errors ?? json)}`,
-    );
+    throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json.errors ?? json)}`);
   }
-  const id = json.result?.[0]?.account?.id;
-  if (!id) throw new Error(`zone ${zoneName} not found (does the token cover it?)`);
+  return json.result;
+}
+
+async function lookupZone(token, zoneName = ZONE, fetchImpl = fetch) {
+  const zones = await cfApi(token, `/zones?name=${encodeURIComponent(zoneName)}`, { fetchImpl });
+  const zone = zones?.[0];
+  if (!zone?.id) throw new Error(`zone ${zoneName} not found (does the token cover it?)`);
+  return zone;
+}
+
+/** Looks up the Cloudflare account ID for `zoneName` using a zone-scoped API token. */
+export async function lookupAccountId(token, zoneName = ZONE, fetchImpl = fetch) {
+  const zone = await lookupZone(token, zoneName, fetchImpl);
+  const id = zone.account?.id;
+  if (!id) throw new Error(`zone ${zoneName} has no account ID`);
   return id;
+}
+
+const normalizeDnsName = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "");
+
+/**
+ * Deletes only the legacy GitHub Pages CNAME (`filmkit.anglehq.net -> angleos.github.io`) so `wrangler deploy` can
+ * attach the Workers custom domain without hitting Cloudflare error 100117. Leaves all other DNS records untouched and
+ * is a no-op once cut over.
+ */
+export async function clearLegacyCname(
+  token,
+  { zoneName = ZONE, hostname = PROD_HOST, target = LEGACY_PAGES_TARGET, fetchImpl = fetch } = {},
+) {
+  const zone = await lookupZone(token, zoneName, fetchImpl);
+  const wantHost = normalizeDnsName(hostname);
+  const wantTarget = normalizeDnsName(target);
+  const records =
+    (await cfApi(
+      token,
+      `/zones/${zone.id}/dns_records?name=${encodeURIComponent(wantHost)}&type=CNAME`,
+      { fetchImpl },
+    )) ?? [];
+  const matches = records.filter(
+    (rec) =>
+      String(rec.type ?? "").toUpperCase() === "CNAME" &&
+      normalizeDnsName(rec.name) === wantHost &&
+      normalizeDnsName(rec.content) === wantTarget,
+  );
+  const deleted = [];
+  for (const rec of matches) {
+    await cfApi(token, `/zones/${zone.id}/dns_records/${rec.id}`, { method: "DELETE", fetchImpl });
+    deleted.push({ id: rec.id, name: rec.name, content: rec.content });
+  }
+  return deleted;
 }
 
 async function authoritative(hostname, zone, servers) {
@@ -258,6 +313,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.exit(1);
     }
     console.log(await lookupAccountId(token));
+    process.exit(0);
+  }
+
+  if (process.argv.includes("--clear-legacy-cname")) {
+    const token = process.env.CLOUDFLARE_API_TOKEN;
+    if (!token) {
+      console.error("CLOUDFLARE_API_TOKEN is not set");
+      process.exit(1);
+    }
+    const deleted = await clearLegacyCname(token);
+    if (deleted.length === 0) {
+      console.log(`No legacy ${PROD_HOST} -> ${LEGACY_PAGES_TARGET} CNAME to remove`);
+    } else {
+      for (const rec of deleted) {
+        console.log(`Removed legacy CNAME ${rec.name} -> ${rec.content} (${rec.id})`);
+      }
+    }
     process.exit(0);
   }
 

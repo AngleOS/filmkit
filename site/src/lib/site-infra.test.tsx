@@ -18,7 +18,14 @@ import {
   REQUIRED_AGENTIC_AUDITS,
   REQUIRED_INSIGHTS,
 } from "../../scripts/lighthouse.mjs";
-import { blockedScripts, check } from "../../scripts/live-checks.mjs";
+import {
+  blockedScripts,
+  check,
+  clearLegacyCname,
+  LEGACY_PAGES_TARGET,
+  lookupAccountId,
+  PROD_HOST,
+} from "../../scripts/live-checks.mjs";
 import {
   applyHeaderRules,
   DEFAULT_CACHE_CONTROL,
@@ -241,5 +248,131 @@ describe("wrangler.jsonc", () => {
     ]);
     expect(cfg.assets.directory).toBe("./out");
     expect(cfg.assets.not_found_handling).toBe("404-page");
+  });
+
+  it("clears only the legacy GitHub Pages CNAME in site.yml after staging passes and before production deploy", async () => {
+    const workflow = await readFile(
+      join(process.cwd(), "..", ".github/workflows/site.yml"),
+      "utf8",
+    );
+    const checkStagingIdx = workflow.indexOf("Check staging");
+    const clearCnameIdx = workflow.indexOf("node scripts/live-checks.mjs --clear-legacy-cname");
+    const deployProdIdx = workflow.indexOf('pnpm exec wrangler deploy --env ""');
+
+    expect(checkStagingIdx).toBeGreaterThan(-1);
+    expect(clearCnameIdx).toBeGreaterThan(checkStagingIdx);
+    expect(deployProdIdx).toBeGreaterThan(clearCnameIdx);
+
+    const clearStep = workflow.slice(checkStagingIdx, deployProdIdx);
+    expect(clearStep).toMatch(
+      /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_API_TOKEN\s*\}\}/,
+    );
+  });
+});
+
+describe("Cloudflare API helpers in live-checks.mjs", () => {
+  function fakeCloudflare(initialRecords: Array<Record<string, unknown>>) {
+    const records = [...initialRecords];
+    const calls: Array<{ method: string; url: string; auth: string | null }> = [];
+    const fetchImpl: typeof fetch = async (input, init = {}) => {
+      const url = String(input);
+      const method = (init.method ?? "GET").toUpperCase();
+      const auth = new Headers(init.headers).get("Authorization");
+      calls.push({ method, url, auth });
+
+      if (method === "GET" && url.includes("/zones?name=anglehq.net")) {
+        return Response.json({
+          success: true,
+          result: [{ id: "zone-1", name: "anglehq.net", account: { id: "acct-42" } }],
+        });
+      }
+      if (method === "GET" && url.includes("/zones/zone-1/dns_records")) {
+        const parsed = new URL(url);
+        const name = parsed.searchParams.get("name")?.toLowerCase();
+        const type = parsed.searchParams.get("type")?.toUpperCase();
+        const result = records.filter(
+          (r) =>
+            (!name || String(r.name).toLowerCase().replace(/\.$/, "") === name) &&
+            (!type || String(r.type).toUpperCase() === type),
+        );
+        return Response.json({ success: true, result });
+      }
+      if (method === "DELETE" && url.includes("/zones/zone-1/dns_records/")) {
+        const id = url.split("/").pop();
+        const idx = records.findIndex((r) => r.id === id);
+        if (idx === -1) {
+          return Response.json(
+            { success: false, errors: [{ code: 81044, message: "Record not found" }] },
+            { status: 404 },
+          );
+        }
+        const [removed] = records.splice(idx, 1);
+        return Response.json({ success: true, result: { id: removed?.id } });
+      }
+      return Response.json(
+        { success: false, errors: [{ message: `unexpected ${method} ${url}` }] },
+        { status: 404 },
+      );
+    };
+    return { fetchImpl, records, calls };
+  }
+
+  it("looks up the Cloudflare account ID from the anglehq.net zone", async () => {
+    const { fetchImpl } = fakeCloudflare([]);
+    await expect(lookupAccountId("tok-1", "anglehq.net", fetchImpl)).resolves.toBe("acct-42");
+  });
+
+  it("deletes the legacy filmkit.anglehq.net -> angleos.github.io CNAME and is idempotent on repeat runs", async () => {
+    const { fetchImpl, records, calls } = fakeCloudflare([
+      {
+        id: "rec-pages",
+        type: "CNAME",
+        name: `${PROD_HOST}.`,
+        content: `${LEGACY_PAGES_TARGET.toUpperCase()}.`,
+        proxied: false,
+      },
+      {
+        id: "rec-other-host",
+        type: "CNAME",
+        name: "docs.anglehq.net",
+        content: LEGACY_PAGES_TARGET,
+        proxied: false,
+      },
+      {
+        id: "rec-other-target",
+        type: "CNAME",
+        name: PROD_HOST,
+        content: "something-else.example.com",
+        proxied: false,
+      },
+    ]);
+
+    const first = await clearLegacyCname("tok-secret", { fetchImpl });
+    expect(first).toEqual([
+      {
+        id: "rec-pages",
+        name: `${PROD_HOST}.`,
+        content: `${LEGACY_PAGES_TARGET.toUpperCase()}.`,
+      },
+    ]);
+    expect(records.map((r) => r.id)).toEqual(["rec-other-host", "rec-other-target"]);
+    expect(calls.every((c) => c.auth === "Bearer tok-secret")).toBe(true);
+
+    // Repeat deploy: legacy record is gone, so no DELETE call is made.
+    const deleteCountBefore = calls.filter((c) => c.method === "DELETE").length;
+    const second = await clearLegacyCname("tok-secret", { fetchImpl });
+    expect(second).toEqual([]);
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(deleteCountBefore);
+  });
+
+  it("throws a descriptive error when Cloudflare rejects a DNS lookup or delete", async () => {
+    const failingFetch: typeof fetch = async () =>
+      Response.json(
+        { success: false, errors: [{ code: 10000, message: "Authentication error" }] },
+        { status: 403 },
+      );
+    await expect(clearLegacyCname("bad-token", { fetchImpl: failingFetch })).rejects.toThrow(
+      /403.*Authentication error/,
+    );
   });
 });
