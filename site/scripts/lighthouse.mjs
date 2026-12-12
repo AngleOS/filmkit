@@ -132,6 +132,14 @@ export function formatSummary(results) {
   return `### Lighthouse\n\n${rows.join("\n")}\n`;
 }
 
+const TRANSIENT_LH_ERRORS = /\b(?:NO_NAVSTART|NO_FCP|PROTOCOL_TIMEOUT)\b/;
+
+/** Whether a Lighthouse CLI error is a transient Chrome trace flake worth retrying. */
+export function isTransientLighthouseError(error) {
+  const text = `${error?.stderr ?? ""}\n${error?.message ?? ""}`;
+  return TRANSIENT_LH_ERRORS.test(text);
+}
+
 async function runPreset({ url, preset, runs, outDir, configPath }) {
   const lhBin = resolve("node_modules/.bin/lighthouse");
   const chromeFlags = [
@@ -141,8 +149,11 @@ async function runPreset({ url, preset, runs, outDir, configPath }) {
     `--host-resolver-rules=MAP ${BEACON_HOST} ~NOTFOUND`,
   ].join(" ");
   const collected = [];
-  for (let i = 1; i <= runs; i++) {
-    const reportPath = join(outDir, `${preset}-run-${i}.json`);
+  const maxAttempts = runs + 2;
+  let attempt = 0;
+  while (collected.length < runs && attempt < maxAttempts) {
+    attempt += 1;
+    const reportPath = join(outDir, `${preset}-run-${attempt}.json`);
     const args = [
       url,
       "--output=json",
@@ -152,17 +163,39 @@ async function runPreset({ url, preset, runs, outDir, configPath }) {
       "--quiet",
     ];
     if (preset === "desktop") args.push("--preset=desktop");
-    await execFileAsync(lhBin, args, {
-      env: process.env.CHROME_PATH
-        ? { ...process.env, CHROME_PATH: process.env.CHROME_PATH }
-        : process.env,
-    });
+    try {
+      await execFileAsync(lhBin, args, {
+        env: process.env.CHROME_PATH
+          ? { ...process.env, CHROME_PATH: process.env.CHROME_PATH }
+          : process.env,
+      });
+    } catch (error) {
+      if (isTransientLighthouseError(error) && attempt < maxAttempts) {
+        console.warn(
+          `${preset} attempt ${attempt}/${maxAttempts}: transient Lighthouse error, retrying`,
+        );
+        continue;
+      }
+      throw error;
+    }
     const lhr = JSON.parse(await readFile(reportPath, "utf8"));
+    if (lhr.runtimeError && TRANSIENT_LH_ERRORS.test(String(lhr.runtimeError.code ?? ""))) {
+      if (attempt < maxAttempts) {
+        console.warn(
+          `${preset} attempt ${attempt}/${maxAttempts}: transient Lighthouse runtimeError (${lhr.runtimeError.code}), retrying`,
+        );
+        continue;
+      }
+      throw new Error(`Lighthouse ${preset} runtimeError: ${lhr.runtimeError.code}`);
+    }
     collected.push(lhr);
     const perf = Math.round((lhr.categories?.performance?.score ?? 0) * 100);
     const bench = Math.round(lhr.environment?.benchmarkIndex ?? 0);
-    console.log(`${preset} run ${i}/${runs}: perf=${perf}, benchmarkIndex=${bench}`);
+    console.log(`${preset} run ${collected.length}/${runs}: perf=${perf}, benchmarkIndex=${bench}`);
     if ((lhr.categories?.performance?.score ?? 0) >= BUDGETS[preset].performance) break;
+  }
+  if (collected.length === 0) {
+    throw new Error(`Lighthouse ${preset}: no successful run after ${attempt} attempts`);
   }
   return bestRun(collected);
 }

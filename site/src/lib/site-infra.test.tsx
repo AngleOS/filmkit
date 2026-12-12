@@ -14,6 +14,7 @@ import {
 import {
   EXPECTED_WEBMCP_TOOLS,
   evaluateReport,
+  isTransientLighthouseError,
   REQUIRED_AGENTIC_AUDITS,
   REQUIRED_INSIGHTS,
 } from "../../scripts/lighthouse.mjs";
@@ -212,6 +213,16 @@ describe("lighthouse gate evaluation", () => {
     expect(warnings).toHaveLength(1);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("render-blocking-insight");
+  });
+
+  it("identifies transient Chrome trace flakes (NO_NAVSTART/NO_FCP/PROTOCOL_TIMEOUT) for retry", () => {
+    expect(
+      isTransientLighthouseError({
+        stderr: "Runtime error encountered: Something went wrong (NO_NAVSTART)",
+      }),
+    ).toBe(true);
+    expect(isTransientLighthouseError(new Error("PROTOCOL_TIMEOUT waiting for page"))).toBe(true);
+    expect(isTransientLighthouseError(new Error("ECONNREFUSED 127.0.0.1:3000"))).toBe(false);
   });
 });
 
