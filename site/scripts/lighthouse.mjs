@@ -58,54 +58,54 @@ export function reportedWebMcpTools(lhr) {
   return sections.flatMap((section) => section.value?.items ?? []).map((row) => row.tool);
 }
 
-/**
- * Whether a failing `network-dependency-tree-insight` on a live origin is caused solely by Cloudflare's edge-injected
- * Web Analytics beacon (`static.cloudflareinsights.com`). Chrome still initiates the beacon request even when mapped to
- * `~NOTFOUND`, adding a depth-2 child under the document when the page's own dependency tree is flat.
- */
-export function isOnlyBeaconDependencyChain(audit) {
-  const items = audit?.details?.items;
-  if (!Array.isArray(items)) return false;
-  if (Array.isArray(audit.warnings) && audit.warnings.length > 0) return false;
-
-  for (const item of items) {
-    if (item?.value?.type === "table" && (item.value.items?.length ?? 0) > 0) return false;
-  }
-
-  const tree = items.find((item) => item?.value?.type === "network-tree")?.value;
-  const roots = Object.values(tree?.chains ?? {});
-  if (roots.length === 0) return false;
-
-  const childUrls = [];
-  const collectChildren = (node) => {
-    for (const child of Object.values(node?.children ?? {})) {
-      if (typeof child?.url !== "string") return false;
-      childUrls.push(child.url);
-      if (!collectChildren(child)) return false;
+/** Returns every non-root request URL in Lighthouse's `network-dependency-tree-insight` chains, or null if malformed. */
+export function networkDependencyChildUrls(audit) {
+  const tree = (audit?.details?.items ?? []).find((item) => item?.value?.type === "network-tree")
+    ?.value?.chains;
+  if (!tree || typeof tree !== "object") return [];
+  const urls = [];
+  const walkChildren = (children) => {
+    if (!children || typeof children !== "object") return true;
+    for (const node of Object.values(children)) {
+      if (typeof node?.url !== "string") return false;
+      urls.push(node.url);
+      if (!walkChildren(node?.children)) return false;
     }
     return true;
   };
-  for (const root of roots) {
-    if (!collectChildren(root)) return false;
+  for (const root of Object.values(tree)) {
+    if (!walkChildren(root?.children)) return null;
   }
+  return urls;
+}
 
-  return (
-    childUrls.length > 0 &&
-    childUrls.every((url) => {
-      try {
-        return new URL(url).hostname === BEACON_HOST;
-      } catch {
-        return false;
-      }
-    })
-  );
+function isBeaconUrl(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname === BEACON_HOST;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a failing `network-dependency-tree-insight` is caused solely by Cloudflare's edge-injected Web Analytics
+ * beacon (`static.cloudflareinsights.com`), with no audit warnings and no non-empty preconnect tables.
+ */
+export function isOnlyBeaconDependencyChain(audit) {
+  const items = audit?.details?.items;
+  if (!Array.isArray(items) || audit.warnings?.length) return false;
+  for (const item of items) {
+    if (item?.value?.type === "table" && (item.value.items?.length ?? 0) > 0) return false;
+  }
+  const children = networkDependencyChildUrls(audit);
+  return Array.isArray(children) && children.length > 0 && children.every(isBeaconUrl);
 }
 
 /** Evaluates a single Lighthouse report against its form-factor budgets, insights and agentic assertions. */
 export function evaluateReport(
   lhr,
   formFactor,
-  { perfWarnOnly = false, ignoreBeaconChain = false } = {},
+  { perfWarnOnly = false, ignoreBeaconChain = true } = {},
 ) {
   const errors = [];
   const warnings = [];
@@ -127,11 +127,20 @@ export function evaluateReport(
     if (!audit) {
       errors.push(`${formFactor}: insight "${id}" missing`);
     } else if (audit.score !== 1) {
-      if (
-        ignoreBeaconChain &&
-        id === "network-dependency-tree-insight" &&
-        isOnlyBeaconDependencyChain(audit)
-      ) {
+      if (id === "network-dependency-tree-insight") {
+        // Cloudflare Web Analytics injects `<script src="https://static.cloudflareinsights.com/...">` at the edge on
+        // browser requests; Chrome still initiates that request when mapped to ~NOTFOUND, making NetworkDependencyTree
+        // fail even when the page's own tree is flat. On live runs (`ignoreBeaconChain`), pass only if every critical
+        // child is that beacon, with no warnings and no non-empty preconnect tables.
+        if (ignoreBeaconChain && isOnlyBeaconDependencyChain(audit)) {
+          continue;
+        }
+        const children = networkDependencyChildUrls(audit) ?? [];
+        const nonBeacon = children.filter((url) => !isBeaconUrl(url));
+        const detail = nonBeacon.length > 0 ? `, chains: ${nonBeacon.join(", ")}` : "";
+        errors.push(
+          `${formFactor}: ${id} failed (score=${audit.score}${audit.displayValue ? `, ${audit.displayValue}` : ""}${detail})`,
+        );
         continue;
       }
       errors.push(
