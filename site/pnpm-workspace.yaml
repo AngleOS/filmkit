@@ -1,0 +1,5 @@
+# Dependabot runs pnpm with --config.minimum-release-age=4320 (72 h); Renovate bumps @angleos/* within hours of
+# release, and pnpm 10 checks every dependency in package.json against the gate, blocking unrelated updates in /site
+# (filmkit#207). pnpm 11+ ignores non-registry settings in .npmrc, so this lives here.
+minimumReleaseAgeExclude:
+  - "@angleos/*"

@@ -1,7 +1,7 @@
-// .github/dependabot.yml against the committed .npmrc files and Dependabot's config schema. Dependabot rejects the whole
-// file when a `registries:` entry lacks the credential its type requires (filmkit#201), so Angle's public registry, which
-// the .npmrc files use, is declared org-wide as an anonymous registry rather than here (filmkit#197). Read by
-// indentation, as test/ci-workflow.test.js reads ci.yml.
+// .github/dependabot.yml against the committed .npmrc files, pnpm release-age config and Dependabot's config schema.
+// Dependabot rejects the whole file when a `registries:` entry lacks the credential its type requires (filmkit#201), so
+// Angle's public registry, which the .npmrc files use, is declared org-wide as an anonymous registry rather than here
+// (filmkit#197). Read by indentation, as test/ci-workflow.test.js reads ci.yml.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -86,9 +86,59 @@ function npmrcHosts(directory) {
     .map(host);
 }
 
+/**
+ * The items of a top-level YAML list `key:` in `file`, stripped of quotes and trailing comments.
+ * @param {URL} file
+ * @param {string} key
+ */
+function yamlList(file, key) {
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, "utf8").split("\n");
+  const start = lines.findIndex((l) => new RegExp(`^${key}:\\s*(?:#.*)?$`).test(l));
+  if (start < 0) return [];
+  /** @type {string[]} */
+  const items = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(?:#.*)?$/.test(line)) continue;
+    if (/^\S/.test(line)) break;
+    const match = line.match(/^\s+-\s+(.+?)\s*(?:#.*)?$/);
+    if (match) items.push(match[1].replace(/^["']|["']$/g, ""));
+  }
+  return items;
+}
+
+/**
+ * Whether a directory's package.json depends on any `@angleos/*` package.
+ * @param {string} directory
+ */
+function usesAngleScope(directory) {
+  const file = new URL(`.${directory.replace(/\/?$/, "/")}package.json`, ROOT);
+  if (!existsSync(file)) return false;
+  const pkg = JSON.parse(readFileSync(file, "utf8"));
+  return ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].some((section) =>
+    Object.keys(pkg[section] ?? {}).some((name) => name.startsWith("@angleos/")),
+  );
+}
+
 test("dependabot.yml has npm updates for / and /site, each with an .npmrc that names Angle's registry", () => {
   assert.deepEqual(npmUpdates.map((u) => u.directory).sort(), ["/", "/site"]);
   for (const u of npmUpdates) assert.deepEqual(npmrcHosts(u.directory), ["packages.anglehq.net"], u.directory);
+});
+
+test("pnpm directories that depend on @angleos/* exclude it from pnpm's minimumReleaseAge gate", () => {
+  const checked = [];
+  for (const u of npmUpdates) {
+    const dir = `.${u.directory.replace(/\/?$/, "/")}`;
+    if (!existsSync(new URL(`${dir}pnpm-lock.yaml`, ROOT)) || !usesAngleScope(u.directory)) continue;
+    checked.push(u.directory);
+    const exclude = yamlList(new URL(`${dir}pnpm-workspace.yaml`, ROOT), "minimumReleaseAgeExclude");
+    assert.ok(
+      exclude.includes("@angleos/*"),
+      `${u.directory} uses pnpm with @angleos/*; ${dir}pnpm-workspace.yaml must list "@angleos/*" under minimumReleaseAgeExclude so Dependabot's --config.minimum-release-age doesn't reject freshly Renovate-bumped @angleos/* releases`,
+    );
+  }
+  assert.deepEqual(checked, ["/site"]);
 });
 
 test("every declared registry carries the credential Dependabot requires for its type", () => {
