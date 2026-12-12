@@ -1,0 +1,286 @@
+// Live checks run after `wrangler deploy` in site.yml: first against filmkit-staging.anglehq.net (gating production),
+// then against filmkit.anglehq.net. Also provides `--account-id` so wrangler can deploy with a zone-scoped API token
+// without calling /memberships.
+//   node scripts/live-checks.mjs [out] [https://filmkit.anglehq.net]
+//   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --account-id
+import { promises as dns, lookup as systemLookup } from "node:dns";
+import { readFile } from "node:fs/promises";
+import http from "node:http";
+import https from "node:https";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { cspHash, inlineScripts } from "./headers.mjs";
+import { matches, parseHeaders } from "./serve.mjs";
+
+export const ZONE = "anglehq.net";
+const CF_API = "https://api.cloudflare.com/client/v4";
+
+export const AGENT_FILES = {
+  "/llms.txt": "text/plain",
+  "/llms-full.txt": "text/plain",
+  "/.well-known/ard.json": "application/json",
+  "/webmcp.json": "application/json",
+};
+
+const BROWSER = {
+  "User-Agent":
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+};
+
+const DEFAULT_PORT = { "http:": "80", "https:": "443" };
+
+/** Looks up the Cloudflare account ID for `zoneName` using a zone-scoped API token. */
+export async function lookupAccountId(token, zoneName = ZONE, fetchImpl = fetch) {
+  const res = await fetchImpl(`${CF_API}/zones?name=${encodeURIComponent(zoneName)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json.success === false) {
+    throw new Error(
+      `GET /zones?name=${zoneName}: ${res.status} ${JSON.stringify(json.errors ?? json)}`,
+    );
+  }
+  const id = json.result?.[0]?.account?.id;
+  if (!id) throw new Error(`zone ${zoneName} not found (does the token cover it?)`);
+  return id;
+}
+
+async function authoritative(hostname, zone, servers) {
+  const resolver = new dns.Resolver({ timeout: 5_000, tries: 2 });
+  resolver.setServers(await servers(zone));
+  const [v4, v6] = await Promise.all([
+    resolver.resolve4(hostname).catch(() => []),
+    resolver.resolve6(hostname).catch(() => []),
+  ]);
+  return [
+    ...v4.map((address) => ({ address, family: 4 })),
+    ...v6.map((address) => ({ address, family: 6 })),
+  ];
+}
+
+/**
+ * GET-only fetch that resolves `anglehq.net` hostnames directly on the zone's authoritative nameservers so a freshly
+ * provisioned Worker custom domain isn't hidden behind a caching resolver's negative TTL.
+ */
+export function publicFetch({ nameservers } = {}) {
+  const zones = nameservers ? Object.keys(nameservers) : [ZONE];
+  const servers = async (zone) =>
+    nameservers?.[zone] ??
+    (await Promise.all((await dns.resolveNs(zone)).map((ns) => dns.resolve4(ns)))).flat();
+  const lookup = (hostname, options, callback) => {
+    const zone = zones.find((z) => hostname === z || hostname.endsWith(`.${z}`));
+    if (!zone) return systemLookup(hostname, options, callback);
+    authoritative(hostname, zone, servers).then((found) => {
+      const addresses = found.filter((a) => !options.family || a.family === options.family);
+      if (addresses.length === 0) {
+        return callback(
+          Object.assign(new Error(`${hostname} has no address on ${zone}'s nameservers`), {
+            code: "ENOTFOUND",
+          }),
+        );
+      }
+      if (options.all) callback(null, addresses);
+      else callback(null, addresses[0].address, addresses[0].family);
+    }, callback);
+  };
+  return (url, { headers = {} } = {}) =>
+    new Promise((resolve, reject) => {
+      const { protocol } = new URL(url);
+      const req = (protocol === "https:" ? https : http).get(
+        url,
+        { headers: { Accept: "*/*", ...headers }, lookup, agent: false, timeout: 15_000 },
+        (res) => {
+          const chunks = [];
+          res.on("data", (chunk) => chunks.push(chunk));
+          res.on("error", reject);
+          res.on("end", () => {
+            const responseHeaders = new Headers();
+            for (let i = 0; i < res.rawHeaders.length; i += 2) {
+              responseHeaders.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
+            }
+            const body = Buffer.concat(chunks);
+            resolve(
+              new Response(body.length ? body : null, {
+                status: res.statusCode,
+                headers: responseHeaders,
+              }),
+            );
+          });
+        },
+      );
+      req.on("timeout", () =>
+        req.destroy(Object.assign(new Error(`${url} timed out`), { code: "ETIMEDOUT" })),
+      );
+      req.on("error", reject);
+    });
+}
+
+/** Whether a CSP source list permits loading `url` on `page`. */
+export function allows(sources, url, page) {
+  const target = new URL(url, page);
+  const self = new URL(page);
+  const { protocol, hostname, pathname } = target;
+  const port = target.port || DEFAULT_PORT[protocol];
+  const schemeOk = (want) => protocol === want || (want === "http:" && protocol === "https:");
+  return sources.some((source) => {
+    if (source === "'self'") return target.origin === self.origin;
+    if (source === "*") return /^(https?|ftp):$/.test(protocol);
+    if (/^[a-z][a-z0-9+.-]*:$/i.test(source)) return schemeOk(source.toLowerCase());
+    const m = source.match(
+      /^(?:([a-z][a-z0-9+.-]*):\/\/)?(\*\.)?([a-z0-9.-]+)(?::(\d+|\*))?(\/[^?#]*)?$/i,
+    );
+    if (!m) return false;
+    const [, scheme, wildcard, host, sourcePort, path] = m;
+    const want = scheme ? `${scheme.toLowerCase()}:` : self.protocol;
+    if (!schemeOk(want)) return false;
+    if (wildcard ? !hostname.endsWith(`.${host.toLowerCase()}`) : hostname !== host.toLowerCase()) {
+      return false;
+    }
+    if (sourcePort !== "*" && (sourcePort ?? DEFAULT_PORT[protocol]) !== port) return false;
+    return !path || (path.endsWith("/") ? pathname.startsWith(path) : pathname === path);
+  });
+}
+
+/** Returns descriptions of any `<script>` in `html` that `policy` would block. */
+export function blockedScripts(html, policy, page) {
+  if (!policy) return [];
+  const directives = new Map(
+    policy
+      .split(";")
+      .map((d) => d.trim().split(/\s+/))
+      .filter(([name]) => name)
+      .map(([name, ...v]) => [name.toLowerCase(), v]),
+  );
+  const sources = directives.get("script-src") ?? directives.get("default-src");
+  if (!sources) return [];
+  const blocked = [];
+  for (const [, src] of html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']?([^"'\s>]+)[^>]*>/gi)) {
+    if (!allows(sources, src, page)) {
+      blocked.push(`loads <script src="${src}">, which the CSP's script-src doesn't allow`);
+    }
+  }
+  const unsafeInline =
+    sources.includes("'unsafe-inline'") && !sources.some((s) => /^'(sha\d+|nonce)-/.test(s));
+  for (const body of inlineScripts(html)) {
+    const hash = cspHash(body);
+    if (!unsafeInline && !sources.includes(hash)) {
+      blocked.push(
+        `runs an inline script (${hash}) the CSP's script-src doesn't allow: ${body.trim().slice(0, 60)}`,
+      );
+    }
+  }
+  return blocked;
+}
+
+/** Runs every live check once against `origin`, comparing against built `outDir`. */
+export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
+  const failures = [];
+  const base = origin.replace(/\/$/, "");
+  const hostname = new URL(base).hostname;
+  const get = (path, extra = {}) =>
+    fetchImpl(`${base}${path}`, {
+      redirect: "manual",
+      headers: { "Cache-Control": "no-cache", ...extra },
+    });
+
+  const rules = parseHeaders(await readFile(join(outDir, "_headers"), "utf8"));
+  const headersFor = (path) =>
+    Object.assign(
+      {},
+      ...rules.filter((r) => matches(r.pattern, path, hostname)).map((r) => r.headers),
+    );
+  const assertHeaders = (path, response) => {
+    for (const [name, value] of Object.entries(headersFor(path))) {
+      const got = response.headers.get(name);
+      if (got !== value) {
+        failures.push(`${path} ${name}: ${got === null ? "missing" : `"${got}"`}, want "${value}"`);
+      }
+    }
+  };
+
+  const builtHtml = await readFile(join(outDir, "index.html"), "utf8");
+  const home = await get("/");
+  if (home.status !== 200) failures.push(`/ answered ${home.status}, not 200`);
+  if ((await home.text()) !== builtHtml) {
+    failures.push(
+      "/ differs from the built index.html: something rewrites the page on the way out",
+    );
+  }
+  assertHeaders("/", home);
+  const wantHome = headersFor("/");
+  if (!wantHome["X-Robots-Tag"] && home.headers.get("x-robots-tag")) {
+    failures.push(`/ sent unexpected X-Robots-Tag: ${home.headers.get("x-robots-tag")}`);
+  }
+
+  const browser = await get("/", BROWSER);
+  const policy = browser.headers.get("content-security-policy");
+  for (const problem of blockedScripts(await browser.text(), policy, `${base}/`)) {
+    failures.push(`/ as a browser gets it ${problem}`);
+  }
+
+  const staticAsset = builtHtml.match(/\/_next\/static\/[^"'\s<>]+/)?.[0];
+  if (!staticAsset) {
+    failures.push("could not find a /_next/static/* asset in index.html");
+  } else {
+    const assetRes = await get(staticAsset);
+    if (assetRes.status !== 200)
+      failures.push(`${staticAsset} answered ${assetRes.status}, not 200`);
+    assertHeaders(staticAsset, assetRes);
+  }
+
+  for (const [path, type] of Object.entries(AGENT_FILES)) {
+    const expected = await readFile(join(outDir, path.slice(1)), "utf8");
+    const res = await get(path);
+    if (res.status !== 200) failures.push(`${path} answered ${res.status}, not 200`);
+    if ((await res.text()) !== expected) failures.push(`${path} differs from the built file`);
+    const ct = res.headers.get("content-type") ?? "";
+    if (!ct.toLowerCase().startsWith(type)) {
+      failures.push(`${path} Content-Type: "${ct}", want "${type}..."`);
+    }
+    assertHeaders(path, res);
+  }
+
+  const missing = await get("/does-not-exist-check");
+  if (missing.status !== 404)
+    failures.push(`/does-not-exist-check answered ${missing.status}, not 404`);
+  const built404 = await readFile(join(outDir, "404.html"), "utf8");
+  if ((await missing.text()) !== built404) {
+    failures.push("/does-not-exist-check did not return the built 404.html");
+  }
+
+  return failures;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes("--account-id")) {
+    const token = process.env.CLOUDFLARE_API_TOKEN;
+    if (!token) {
+      console.error("CLOUDFLARE_API_TOKEN is not set");
+      process.exit(1);
+    }
+    console.log(await lookupAccountId(token));
+    process.exit(0);
+  }
+
+  const outDir = process.argv[2] ?? "out";
+  const origin = process.argv[3] ?? "https://filmkit.anglehq.net";
+  const maxTries = Number(process.env.LIVE_CHECK_TRIES ?? 18);
+  const delayMs = Number(process.env.LIVE_CHECK_DELAY_MS ?? 10_000);
+  let lastFailures = [];
+  for (let attempt = 1; attempt <= maxTries; attempt++) {
+    try {
+      lastFailures = await check({ outDir, origin });
+    } catch (error) {
+      lastFailures = [error instanceof Error ? error.message : String(error)];
+    }
+    if (lastFailures.length === 0) {
+      console.log(`live-checks(${origin}): ok (attempt ${attempt}/${maxTries})`);
+      process.exit(0);
+    }
+    console.log(`live-checks(${origin}) attempt ${attempt}/${maxTries} failed:`);
+    for (const f of lastFailures) console.log(`  - ${f}`);
+    if (attempt < maxTries) await new Promise((r) => setTimeout(r, delayMs));
+  }
+  process.exit(1);
+}
