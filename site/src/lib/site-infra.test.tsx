@@ -442,3 +442,32 @@ describe("wrangler.jsonc", () => {
     expect(cfg.assets.not_found_handling).toBe("404-page");
   });
 });
+
+describe("reusable Lighthouse gate config and workflow", () => {
+  it("enforces every WebMCP tool and tightened insight rules in site/lighthouse.config.json", async () => {
+    const cfg = JSON.parse(await readFile(join(process.cwd(), "lighthouse.config.json"), "utf8"));
+    expect(cfg.agentReadiness?.requiredTools).toEqual(EXPECTED_WEBMCP_TOOLS);
+    for (const id of [
+      "render-blocking-insight",
+      "cache-insight",
+      "legacy-javascript-insight",
+      "image-delivery-insight",
+    ]) {
+      expect(cfg.insights?.[id]).toMatchObject({ level: "error", maxNumericValue: 0 });
+    }
+  });
+
+  it("wires .github/workflows/lighthouse.yml to serve gzipped out/ via serve.mjs and block on failures", async () => {
+    const workflow = await readFile(
+      join(process.cwd(), "../.github/workflows/lighthouse.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain("serve-command: node scripts/serve.mjs out 4173");
+    expect(workflow).toContain("base-url: http://127.0.0.1:4173");
+    expect(workflow).toContain("ready-pattern: serving");
+    expect(workflow).toContain("config-path: lighthouse.config.json");
+    expect(workflow).toContain("blocking: true");
+    expect(workflow).toContain(`runs-on: '"ubuntu-latest"'`);
+    expect(workflow).not.toMatch(/^\s*serve-dir:/m);
+  });
+});

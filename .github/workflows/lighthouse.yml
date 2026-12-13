@@ -1,9 +1,10 @@
 name: lighthouse
 
-# Reusable Lighthouse gate (AngleOS/design#233, AngleOS/projects#1259): mobile + desktop performance budgets, Core Web
-# Vitals, insight rules, and explicit agent-readiness assertions (/llms.txt, /.well-known/ard.json, WebMCP).
+# Reusable Lighthouse gate (AngleOS/design#233, AngleOS/projects#1259, AngleOS/projects#1436): mobile + desktop
+# performance budgets, Core Web Vitals, insight rules, and explicit agent-readiness assertions (/llms.txt,
+# /.well-known/ard.json, WebMCP). Serves out/ via `node scripts/serve.mjs out 4173` (gzip + `_headers` matching
+# Cloudflare Workers static assets) with tightened rules in site/lighthouse.config.json (`blocking: true`).
 # Public repo: runs on GitHub-hosted ubuntu-latest, never self-hosted (kb/memory/ci-runners.md, filmkit#162).
-# Starts report-only (`blocking: false`) alongside site.yml; flips to `true` once verified.
 on:
   pull_request:
     paths:
@@ -35,10 +36,13 @@ jobs:
       working-directory: site
       install-command: (cd .. && npm ci --no-audit --no-fund) && npm install -g pnpm@10.27.0 && pnpm install --frozen-lockfile
       build-command: pnpm build
-      serve-dir: out
+      serve-command: node scripts/serve.mjs out 4173
+      base-url: http://127.0.0.1:4173
+      ready-pattern: serving
       urls: "/"
       preset: site
-      blocking: false
+      config-path: lighthouse.config.json
+      blocking: true
       artifact-name: filmkit-site-lighthouse
       design-ref: ab5b0db3af50aafdfb2f16b2ca1bd1e720ad0a18
       runs-on: '"ubuntu-latest"'
