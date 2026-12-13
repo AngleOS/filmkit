@@ -1,0 +1,33 @@
+{
+  "insights": {
+    "render-blocking-insight": {
+      "level": "error",
+      "maxNumericValue": 0,
+      "unit": "ms"
+    },
+    "cache-insight": {
+      "level": "error",
+      "maxNumericValue": 0,
+      "unit": "byte"
+    },
+    "legacy-javascript-insight": {
+      "level": "error",
+      "maxNumericValue": 0,
+      "unit": "byte"
+    },
+    "image-delivery-insight": {
+      "level": "error",
+      "maxNumericValue": 0,
+      "unit": "byte"
+    }
+  },
+  "agentReadiness": {
+    "requiredTools": [
+      "get_install_instructions",
+      "list_mcp_tools",
+      "get_workflow",
+      "list_examples",
+      "navigate_to_section"
+    ]
+  }
+}
