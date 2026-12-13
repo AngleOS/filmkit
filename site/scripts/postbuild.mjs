@@ -1,7 +1,8 @@
 // Post-build step for the static export (site/out):
 // 1. Writes /llms.txt, /llms-full.txt and /.well-known/ard.json via @angleos/ui/agent/build.
 // 2. Writes /webmcp.json for the page's WebMCP tools.
-// 3. Coalesces streamed Next.js flight <script> tags so CSP script hashes stay under Wrangler's 2,000-char line limit.
+// 3. Coalesces streamed Next.js flight <script> tags (and prunes redundant already-inlined stylesheet T-rows)
+//    so CSP script hashes stay under Wrangler's 2,000-char line limit and `/` stays small.
 // 4. Writes _headers with long cache lifetimes for /_next/static/*, Link: rel="ard", CORS on ard.json and CSP.
 //   node scripts/postbuild.mjs [out]
 import { writeFile } from "node:fs/promises";

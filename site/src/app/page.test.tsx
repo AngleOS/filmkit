@@ -68,6 +68,14 @@ describe("the one page", () => {
     await waitFor(() => expect(agentTab).toHaveAttribute("aria-selected", "true"));
   });
 
+  it("keeps haptics silenced inside InstallTabs without wrapping RootLayout in a client provider", () => {
+    const layoutSource = readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8");
+    expect(layoutSource).not.toContain("HapticsProvider");
+
+    const { container } = render(<Home />);
+    expect(container.querySelectorAll("[data-haptic]")).toHaveLength(0);
+  });
+
   it("copies commands through @angleos/ui CopyButton", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

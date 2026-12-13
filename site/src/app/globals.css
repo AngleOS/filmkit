@@ -63,6 +63,12 @@
 }
 
 @layer components {
+  /* Below-the-fold section beats skip off-screen style/layout/paint until scrolled near, cutting initial mobile
+     reflow work on font swap without affecting fragment jumps (#examples, #install) or layout stability. */
+  .beat-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 700px;
+  }
   .display {
     font-weight: 600;
     letter-spacing: -0.035em;

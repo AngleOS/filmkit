@@ -14,8 +14,9 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   env: { SITE_BASE_PATH: basePath },
   experimental: {
-    // Inline the small Tailwind stylesheet directly into <head> so CSS never blocks first paint.
+    // Inline the trimmed Tailwind stylesheet directly into <head> so CSS never blocks first paint.
     inlineCss: true,
+    optimizePackageImports: ["@angleos/ui"],
   },
   turbopack: {
     root: import.meta.dirname,

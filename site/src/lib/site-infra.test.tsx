@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseChromeFlags } from "lighthouse/cli/run.js";
@@ -23,6 +24,11 @@ import {
   REQUIRED_INSIGHTS,
 } from "../../scripts/lighthouse.mjs";
 import { blockedScripts, check, clearLegacyCname } from "../../scripts/live-checks.mjs";
+import trimUiSources, {
+  extractUsedLayoutClasses,
+  pruneUnusedUiCss,
+  resolveUsedUiDistFiles,
+} from "../../scripts/postcss-trim-ui-sources.mjs";
 import {
   applyHeaderRules,
   DEFAULT_CACHE_CONTROL,
@@ -62,6 +68,43 @@ describe("_headers, flight coalescing and serve.mjs", () => {
     for (const line of text.split("\n")) {
       expect(line.length).toBeLessThanOrEqual(MAX_HEADER_LINE_LENGTH);
     }
+  });
+
+  it("prunes already-inlined stylesheet T-rows and deduplicates identical non-style Flight T-rows", () => {
+    const css = "body{background:#091412;color:#f5f7f6}/*padding*/".repeat(50);
+    const cssHex = Buffer.byteLength(css, "utf8").toString(16);
+    const prompt = "Install Angle Filmkit for me and set it up with my brand.";
+    const promptHex = Buffer.byteLength(prompt, "utf8").toString(16);
+
+    const pushes = [
+      `<script>(self.__next_f=self.__next_f||[]).push([0])</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, `1:"$Sreact.fragment"\n2:T${cssHex},`])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, css])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, `3:["$","style","0",{"precedence":"next","href":"/_next/static/chunks/app.css","children":"$2"}]\n26:T${cssHex},`])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, css])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, `a:["$","style","1",{"precedence":"next","href":"/_next/static/chunks/app.css","children":"$26"}]\n4a:T${promptHex},`])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, prompt])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, `4b:T${promptHex},`])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, prompt])})</script>`,
+      `<script>self.__next_f.push(${JSON.stringify([1, `5:["$","p",null,{"children":["$4a","$4b"]}]\n`])})</script>`,
+    ];
+    const html = `<!doctype html><html><head><style data-precedence="next" data-href="/_next/static/chunks/app.css">${css}</style></head><body>${pushes.join("")}</body></html>`;
+
+    const coalesced = coalesceNextFlightScripts(html);
+    const scripts = inlineScripts(coalesced);
+    expect(scripts).toHaveLength(1);
+    const flight = scripts[0] ?? "";
+
+    // Both redundant copies of the already-inlined CSS are stripped from the Flight script.
+    expect(flight).not.toContain("background:#091412");
+    expect(flight).toContain('\\"href\\":\\"/_next/static/chunks/app.css\\",\\"children\\":\\"\\"');
+    // The non-style prompt T-row is preserved once and the duplicate reference points at $4a.
+    expect(flight.split(prompt)).toHaveLength(2);
+    expect(flight).toContain('[\\"$4a\\",\\"$4a\\"]');
+    // The `<style>` tag itself in `<head>` stays untouched.
+    expect(coalesced).toContain(
+      `<style data-precedence="next" data-href="/_next/static/chunks/app.css">${css}</style>`,
+    );
   });
 
   it("rejects _headers output with any line longer than Wrangler's 2,000-char limit", () => {
@@ -469,5 +512,58 @@ describe("reusable Lighthouse gate config and workflow", () => {
     expect(workflow).toContain("blocking: true");
     expect(workflow).toContain(`runs-on: '"ubuntu-latest"'`);
     expect(workflow).not.toMatch(/^\s*serve-dir:/m);
+  });
+});
+
+describe("PostCSS @angleos/ui CSS trimming", () => {
+  it("resolves only the transitive @angleos/ui dist modules used by site/src and extracts layout classes", () => {
+    const resolved = resolveUsedUiDistFiles(process.cwd());
+    expect(resolved).not.toBeNull();
+    if (!resolved) return;
+
+    const relFiles = resolved.files.map((f) => f.slice(resolved.uiDir.length + 1));
+    expect(relFiles).toContain("dist/components/tabs.js");
+    expect(relFiles).toContain("dist/components/copy-button.js");
+    expect(relFiles).not.toContain("dist/components/sidebar.js");
+    expect(relFiles).not.toContain("dist/lib/layout-classes.js");
+    expect(relFiles.some((f) => f.startsWith("dist/ai/"))).toBe(false);
+
+    expect(resolved.layoutClasses).toContain("items-center");
+    expect(resolved.layoutClasses).toContain("grid-cols-1");
+    expect(resolved.layoutClasses).toContain("lg:gap-(--space-3xl)");
+    expect(resolved.layoutClasses).toContain("sm:grid-cols-2");
+
+    // Dynamic layout props safely fall back to null (full layout-classes.js scan).
+    expect(extractUsedLayoutClasses(["<VStack gap={dynamicGap} />"])).toBeNull();
+  });
+
+  it("compiles globals.css with unused @angleos/ui utilities, slots and palettes removed", async () => {
+    const req = createRequire(import.meta.url);
+    const twPath = req.resolve("@tailwindcss/postcss");
+    const tailwind = req(twPath);
+    const postcss = createRequire(twPath)("postcss");
+    const globalsPath = join(process.cwd(), "src/app/globals.css");
+    const globalsCss = await readFile(globalsPath, "utf8");
+
+    const trimmed = await postcss([trimUiSources(), tailwind(), pruneUnusedUiCss()]).process(
+      globalsCss,
+      { from: globalsPath },
+    );
+    // Distinct `from` path in the same directory avoids @tailwindcss/postcss's per-file scanner cache.
+    const untrimmed = await postcss([tailwind()]).process(globalsCss, {
+      from: join(process.cwd(), "src/app/__untrimmed-globals__.css"),
+    });
+
+    // Trimmed CSS is under 40% of the un-trimmed stylesheet while retaining every rule the site uses.
+    expect(untrimmed.css.length).toBeGreaterThan(200_000);
+    expect(trimmed.css.length).toBeLessThan(untrimmed.css.length * 0.4);
+    expect(trimmed.css).toContain(".angle-night");
+    expect(trimmed.css).toContain(".items-center");
+    expect(trimmed.css).toContain(".gap-\\(--space-md\\)");
+    expect(trimmed.css).toContain("tabs-list");
+    expect(trimmed.css).not.toContain('[data-slot="toaster"]');
+    expect(trimmed.css).not.toContain('[data-slot="sidebar"]');
+    expect(trimmed.css).not.toContain(".angle-silver");
+    expect(trimmed.css).not.toContain(".angle-paper");
   });
 });
