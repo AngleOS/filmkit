@@ -18,7 +18,7 @@ const UI_NAMESPACE_IMPORT_RE =
 const BARREL_EXPORT_RE = /export\s+\{([^}]+)\}\s+from\s+["'](\.[^"']+)["']/g;
 const RELATIVE_IMPORT_RE = /(?:import|export)\s+[^"']*from\s+["'](\.[^"']+)["']/g;
 const DATA_SLOT_RE = /data-slot["':=\s]+["']([a-z0-9-]+)["']/g;
-const LAYOUT_TAG_RE = /<(?:Stack|VStack|HStack|Wrap|Grid)\b([^>]*)>/gs;
+const LAYOUT_TAG_RE = /<(Stack|VStack|HStack|Wrap|Grid)\b([^>]*)>/gs;
 const LAYOUT_PROP_RE =
   /(?:^|\s)(?:(grow)(?=\s|\/|$)|(gap|padding|paddingX|paddingY|direction|columns|align|justify|justifyItems)=(?:"([^"]*)"|'([^']*)'|\{\{([^}]*)\}\}|\{([^}]*)\}))/g;
 const UNUSED_THEME_CLASSES = [
@@ -92,7 +92,7 @@ export function extractUsedLayoutClasses(sourceTexts) {
     "items-center",
   ]);
   for (const text of sourceTexts) {
-    for (const [, attrs] of text.matchAll(LAYOUT_TAG_RE)) {
+    for (const [, tag, attrs] of text.matchAll(LAYOUT_TAG_RE)) {
       const withoutClassName = attrs
         .replace(/\bclassName\s*=\s*(?:"[^"]*"|'[^']*'|\{`[^`]*`\}|\{[^}]*\})/g, "")
         .replace(/\baria-[a-z-]+\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/g, "");
@@ -104,7 +104,8 @@ export function extractUsedLayoutClasses(sourceTexts) {
           classes.add("grow");
           continue;
         }
-        const build = PREFIX_BY_PROP[prop];
+        const build =
+          prop === "justify" && tag === "Grid" ? PREFIX_BY_PROP.justifyItems : PREFIX_BY_PROP[prop];
         if (!build) continue;
         const literal = dq ?? sq;
         if (literal !== undefined) {

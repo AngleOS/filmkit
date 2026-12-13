@@ -107,6 +107,52 @@ describe("_headers, flight coalescing and serve.mjs", () => {
     );
   });
 
+  it("keeps < escaped in re-serialized Flight chunks and leaves kept T-row bodies untouched", () => {
+    const css = "body{background:#091412}";
+    const cssHex = Buffer.byteLength(css, "utf8").toString(16);
+    // Prose T-row contains a literal `"$2"` matching the pruned style ID `2`, plus `</script>`.
+    const keptBody = 'Cost is "$2" and tag is </script> inside raw prose.';
+    const keptHex = Buffer.byteLength(keptBody, "utf8").toString(16);
+
+    const escapeScript = (s: string) => s.replaceAll("<", "\\u003c");
+    const pushes = [
+      `<script>(self.__next_f=self.__next_f||[]).push([0])</script>`,
+      `<script>self.__next_f.push(${escapeScript(JSON.stringify([1, `2:T${cssHex},`]))})</script>`,
+      `<script>self.__next_f.push(${escapeScript(JSON.stringify([1, css]))})</script>`,
+      `<script>self.__next_f.push(${escapeScript(
+        JSON.stringify([
+          1,
+          `3:["$","style","0",{"precedence":"next","href":"/_next/static/chunks/app.css","children":"$2"}]\n4:["$","p",null,{"children":"</script><!--safe-->"}]\n4a:T${keptHex},`,
+        ]),
+      )})</script>`,
+      `<script>self.__next_f.push(${escapeScript(JSON.stringify([1, keptBody]))})</script>`,
+      `<script>self.__next_f.push(${escapeScript(JSON.stringify([1, `5:["$","code",null,{"children":"$4a"}]\n`]))})</script>`,
+    ];
+    const html = `<!doctype html><html><head><style data-precedence="next" data-href="/_next/static/chunks/app.css">${css}</style></head><body>${pushes.join("")}</body></html>`;
+
+    const coalesced = coalesceNextFlightScripts(html);
+    const scripts = inlineScripts(coalesced);
+    // Must stay one intact `<script>` — no raw `</script>` breakout!
+    expect(scripts).toHaveLength(1);
+    const flight: string = scripts[0] ?? "";
+    expect(flight).not.toContain("</script>");
+    expect(flight).not.toContain("<!--");
+    expect(flight).toContain("\\u003c/script>");
+    // Style T-row `2` was pruned even though kept prose body contained literal `"$2"`.
+    expect(flight).not.toContain("background:#091412");
+    expect(flight).toContain('\\"href\\":\\"/_next/static/chunks/app.css\\",\\"children\\":\\"\\"');
+    // Kept T-row body still contains literal `"$2"` and its exact declared byte length.
+    expect(flight).toContain(`4a:T${keptHex},`);
+    const keptPush = flight
+      .split(";\n")
+      .map((s) => s.match(/push\((\[[\s\S]*\])\)$/)?.[1])
+      .filter((s): s is string => Boolean(s))
+      .map((s) => JSON.parse(s) as [number, string?])
+      .find(([, text]) => typeof text === "string" && text.includes("raw prose"));
+    expect(keptPush?.[1]).toBe(keptBody);
+    expect(Buffer.byteLength(keptPush?.[1] ?? "", "utf8")).toBe(Number.parseInt(keptHex, 16));
+  });
+
   it("rejects _headers output with any line longer than Wrangler's 2,000-char limit", () => {
     const tooManyHashes = Array.from({ length: 40 }, (_, i) => cspHash(`script-${i}`));
     expect(() => headersFile({ scripts: tooManyHashes })).toThrow(/2000-char limit/);
@@ -532,6 +578,12 @@ describe("PostCSS @angleos/ui CSS trimming", () => {
     expect(resolved.layoutClasses).toContain("grid-cols-1");
     expect(resolved.layoutClasses).toContain("lg:gap-(--space-3xl)");
     expect(resolved.layoutClasses).toContain("sm:grid-cols-2");
+
+    // `<Grid justify=...>` maps to `justify-items-*`, while flex primitives map to `justify-*`.
+    expect(extractUsedLayoutClasses(['<Grid justify="center" />'])).toContain(
+      "justify-items-center",
+    );
+    expect(extractUsedLayoutClasses(['<HStack justify="between" />'])).toContain("justify-between");
 
     // Dynamic layout props safely fall back to null (full layout-classes.js scan).
     expect(extractUsedLayoutClasses(["<VStack gap={dynamicGap} />"])).toBeNull();

@@ -40,6 +40,13 @@ const TEXT_ROW_SUFFIX_RE = /(?:^|\n)([0-9a-f]+):T([0-9a-f]+),$/;
 const INLINED_STYLE_HREF_RE =
   /<style\b(?=[^>]*\bdata-precedence=)(?=[^>]*\bdata-href=["']([^"']+)["'])[^>]*>/gi;
 
+function serializeFlightString(text) {
+  return JSON.stringify([1, text])
+    .replaceAll("<", "\\u003c")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
 /**
  * Strips redundant RSC Flight `T` (text) rows whose content is already inlined as a `<style data-precedence
  * data-href="...">` tag in the document, and deduplicates any other byte-identical Flight `T` rows.
@@ -52,41 +59,22 @@ const INLINED_STYLE_HREF_RE =
 function pruneFlightTextRows(statements, inlinedStyleHrefs) {
   const entries = statements.map((stmt) => {
     const match = stmt.match(FLIGHT_PUSH_RE);
-    if (!match) return { stmt, parsed: null };
+    if (!match) return { stmt, parsed: false, modified: false };
     try {
       const payload = JSON.parse(match[2]);
       if (Array.isArray(payload) && payload[0] === 1 && typeof payload[1] === "string") {
-        return { stmt, prefix: match[1], text: payload[1], parsed: true };
+        return { stmt, prefix: match[1], text: payload[1], parsed: true, modified: false };
       }
     } catch {
       // Leave any non-JSON push untouched.
     }
-    return { stmt, parsed: null };
+    return { stmt, parsed: false, modified: false };
   });
 
-  const allText = entries
-    .filter((e) => e.parsed)
-    .map((e) => e.text)
-    .join("\n");
-
-  const isOnlyInlinedStyleChild = (id) => {
-    if (inlinedStyleHrefs.size === 0) return false;
-    const allRefs = [...allText.matchAll(new RegExp(`"\\$${id}"`, "g"))];
-    if (allRefs.length === 0) return false;
-    const styleRefRe = new RegExp(
-      `\\["\\$","style",[^\\]]*?"href":"([^"]+)"[^\\]]*?"children":"\\$${id}"\\s*\\}`,
-      "g",
-    );
-    const styleRefs = [...allText.matchAll(styleRefRe)];
-    return (
-      styleRefs.length === allRefs.length && styleRefs.every((m) => inlinedStyleHrefs.has(m[1]))
-    );
-  };
-
-  const seenTextToId = new Map();
-  const replacementMap = new Map();
-  const drop = new Set();
-
+  // Identify raw `T`-row body chunks up front so neither reference scanning nor `$<id>` rewriting
+  // ever touches unescaped UTF-8 text bodies (whose exact byte length is fixed by `T<hexLen>,`).
+  const textRows = [];
+  const textBodyIndices = new Set();
   for (let i = 0; i < entries.length - 1; i += 1) {
     const header = entries[i];
     const body = entries[i + 1];
@@ -95,28 +83,62 @@ function pruneFlightTextRows(statements, inlinedStyleHrefs) {
     if (!match) continue;
     const [, id, hexLen] = match;
     if (Buffer.byteLength(body.text, "utf8") !== Number.parseInt(hexLen, 16)) continue;
+    textRows.push({ headerIndex: i, bodyIndex: i + 1, id, suffix: match[0] });
+    textBodyIndices.add(i + 1);
+    i += 1;
+  }
+
+  if (textRows.length === 0) return statements;
+
+  const structureText = entries
+    .filter((e, idx) => e.parsed && !textBodyIndices.has(idx))
+    .map((e) => e.text)
+    .join("\n");
+
+  const isOnlyInlinedStyleChild = (id) => {
+    if (inlinedStyleHrefs.size === 0) return false;
+    const allRefs = [...structureText.matchAll(new RegExp(`"\\$${id}"`, "g"))];
+    if (allRefs.length === 0) return false;
+    const styleRefRe = new RegExp(
+      `\\["\\$","style",[^\\]]*?"href":"([^"]+)"[^\\]]*?"children":"\\$${id}"\\s*\\}`,
+      "g",
+    );
+    const styleRefs = [...structureText.matchAll(styleRefRe)];
+    return (
+      styleRefs.length === allRefs.length && styleRefs.every((m) => inlinedStyleHrefs.has(m[1]))
+    );
+  };
+
+  const seenTextToId = new Map();
+  const replacementMap = new Map();
+  const drop = new Set();
+  const keptTextBodies = new Set();
+
+  for (const { headerIndex, bodyIndex, id, suffix } of textRows) {
+    const header = entries[headerIndex];
+    const body = entries[bodyIndex];
 
     if (isOnlyInlinedStyleChild(id)) {
-      header.text = header.text.slice(0, header.text.length - match[0].length);
-      if (match[0].startsWith("\n")) header.text += "\n";
-      if (!header.text) drop.add(i);
-      drop.add(i + 1);
+      header.text = header.text.slice(0, header.text.length - suffix.length);
+      if (suffix.startsWith("\n")) header.text += "\n";
+      header.modified = true;
+      if (!header.text) drop.add(headerIndex);
+      drop.add(bodyIndex);
       replacementMap.set(id, "");
-      i += 1;
       continue;
     }
 
     const existingId = seenTextToId.get(body.text);
     if (existingId) {
-      header.text = header.text.slice(0, header.text.length - match[0].length);
-      if (match[0].startsWith("\n")) header.text += "\n";
-      if (!header.text) drop.add(i);
-      drop.add(i + 1);
+      header.text = header.text.slice(0, header.text.length - suffix.length);
+      if (suffix.startsWith("\n")) header.text += "\n";
+      header.modified = true;
+      if (!header.text) drop.add(headerIndex);
+      drop.add(bodyIndex);
       replacementMap.set(id, `$${existingId}`);
-      i += 1;
     } else {
       seenTextToId.set(body.text, id);
-      i += 1;
+      keptTextBodies.add(bodyIndex);
     }
   }
 
@@ -127,12 +149,16 @@ function pruneFlightTextRows(statements, inlinedStyleHrefs) {
   for (let i = 0; i < entries.length; i += 1) {
     if (drop.has(i)) continue;
     const entry = entries[i];
-    if (!entry.parsed) {
+    if (!entry.parsed || keptTextBodies.has(i)) {
       out.push(entry.stmt);
       continue;
     }
     const rewritten = entry.text.replace(refRe, (_, id) => `"${replacementMap.get(id)}"`);
-    out.push(`${entry.prefix}${JSON.stringify([1, rewritten])})`);
+    if (rewritten === entry.text && !entry.modified) {
+      out.push(entry.stmt);
+      continue;
+    }
+    out.push(`${entry.prefix}${serializeFlightString(rewritten)})`);
   }
   return out;
 }
