@@ -23,8 +23,8 @@
     "lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {
-    "@angleos/brand": "^1.17.4",
-    "@angleos/ui": "^0.33.1",
+    "@angleos/brand": "^1.18.0",
+    "@angleos/ui": "^0.34.0",
     "geist": "^1.8.2",
     "lucide-react": "^1.89.0",
     "next": "^16.5.1",
