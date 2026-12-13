@@ -11,6 +11,24 @@ export type PosterVariant = {
 // supports neither srcset/sizes nor loading="lazy", so desktop downloaded 960x540 frames for 397 px slots). The MP4
 // loads only once the film scrolls into view (preload="none"), plays while on screen, and never plays for reduced
 // motion; the video fades in on its first frame so there is no black flash while buffering.
+// All stills share one IntersectionObserver attached after initial hydration so five below-the-fold videos add zero
+// synchronous observer setup work to the main thread during page load.
+let sharedObserver: IntersectionObserver | null = null;
+
+function getSharedObserver(): IntersectionObserver | null {
+  if (typeof IntersectionObserver === "undefined") return null;
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const target = entry.target as HTMLVideoElement;
+        if (entry.isIntersecting) target.play().catch(() => {});
+        else target.pause();
+      }
+    });
+  }
+  return sharedObserver;
+}
+
 export function FilmStill({
   poster,
   posterVariants,
@@ -37,12 +55,27 @@ export function FilmStill({
     const el = video.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) el.play().catch(() => {});
-      else el.pause();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
+    let observed = false;
+    const attach = () => {
+      const observer = getSharedObserver();
+      if (!observer) return;
+      observer.observe(el);
+      observed = true;
+    };
+    const cancel =
+      typeof requestIdleCallback === "function"
+        ? (() => {
+            const id = requestIdleCallback(attach, { timeout: 1000 });
+            return () => cancelIdleCallback(id);
+          })()
+        : (() => {
+            const id = setTimeout(attach, 0);
+            return () => clearTimeout(id);
+          })();
+    return () => {
+      cancel();
+      if (observed) sharedObserver?.unobserve(el);
+    };
   }, []);
 
   const srcSet = posterVariants?.map((v) => `${v.src} ${v.width}w`).join(", ");

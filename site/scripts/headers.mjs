@@ -34,16 +34,147 @@ export const CACHE = {
 const EXECUTABLE = /^(|text\/javascript|application\/javascript|module)$/i;
 const FLIGHT_SCRIPT_RE =
   /<script>(\s*(?:\(self\.__next_f=self\.__next_f\|\|\[\]\)|self\.__next_f)\.push\([\s\S]*?)<\/script>/gi;
+const FLIGHT_PUSH_RE =
+  /^((?:\(self\.__next_f=self\.__next_f\|\|\[\]\)|self\.__next_f)\.push\()(\[[\s\S]*\])\)$/;
+const TEXT_ROW_SUFFIX_RE = /(?:^|\n)([0-9a-f]+):T([0-9a-f]+),$/;
+const INLINED_STYLE_HREF_RE =
+  /<style\b(?=[^>]*\bdata-precedence=)(?=[^>]*\bdata-href=["']([^"']+)["'])[^>]*>/gi;
+
+function serializeFlightString(text) {
+  return JSON.stringify([1, text])
+    .replaceAll("<", "\\u003c")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+/**
+ * Strips redundant RSC Flight `T` (text) rows whose content is already inlined as a `<style data-precedence
+ * data-href="...">` tag in the document, and deduplicates any other byte-identical Flight `T` rows.
+ *
+ * Next.js's `experimental.inlineCss` emits the full compiled CSS into `<head><style data-precedence data-href>`
+ * AND twice more into `self.__next_f` (root layout + `global-error`). React 19's `acquireResource` matches the
+ * existing `<style data-href>` element in `<head>` and returns it without reading `props.children`, so the
+ * Flight copies are pure dead weight during HTML parsing and hydration.
+ */
+function pruneFlightTextRows(statements, inlinedStyleHrefs) {
+  const entries = statements.map((stmt) => {
+    const match = stmt.match(FLIGHT_PUSH_RE);
+    if (!match) return { stmt, parsed: false, modified: false };
+    try {
+      const payload = JSON.parse(match[2]);
+      if (Array.isArray(payload) && payload[0] === 1 && typeof payload[1] === "string") {
+        return { stmt, prefix: match[1], text: payload[1], parsed: true, modified: false };
+      }
+    } catch {
+      // Leave any non-JSON push untouched.
+    }
+    return { stmt, parsed: false, modified: false };
+  });
+
+  // Identify raw `T`-row body chunks up front so neither reference scanning nor `$<id>` rewriting
+  // ever touches unescaped UTF-8 text bodies (whose exact byte length is fixed by `T<hexLen>,`).
+  const textRows = [];
+  const textBodyIndices = new Set();
+  for (let i = 0; i < entries.length - 1; i += 1) {
+    const header = entries[i];
+    const body = entries[i + 1];
+    if (!header?.parsed || !body?.parsed) continue;
+    const match = header.text.match(TEXT_ROW_SUFFIX_RE);
+    if (!match) continue;
+    const [, id, hexLen] = match;
+    if (Buffer.byteLength(body.text, "utf8") !== Number.parseInt(hexLen, 16)) continue;
+    textRows.push({ headerIndex: i, bodyIndex: i + 1, id, suffix: match[0] });
+    textBodyIndices.add(i + 1);
+    i += 1;
+  }
+
+  if (textRows.length === 0) return statements;
+
+  const structureText = entries
+    .filter((e, idx) => e.parsed && !textBodyIndices.has(idx))
+    .map((e) => e.text)
+    .join("\n");
+
+  const isOnlyInlinedStyleChild = (id) => {
+    if (inlinedStyleHrefs.size === 0) return false;
+    const allRefs = [...structureText.matchAll(new RegExp(`"\\$${id}"`, "g"))];
+    if (allRefs.length === 0) return false;
+    const styleRefRe = new RegExp(
+      `\\["\\$","style",[^\\]]*?"href":"([^"]+)"[^\\]]*?"children":"\\$${id}"\\s*\\}`,
+      "g",
+    );
+    const styleRefs = [...structureText.matchAll(styleRefRe)];
+    return (
+      styleRefs.length === allRefs.length && styleRefs.every((m) => inlinedStyleHrefs.has(m[1]))
+    );
+  };
+
+  const seenTextToId = new Map();
+  const replacementMap = new Map();
+  const drop = new Set();
+  const keptTextBodies = new Set();
+
+  for (const { headerIndex, bodyIndex, id, suffix } of textRows) {
+    const header = entries[headerIndex];
+    const body = entries[bodyIndex];
+
+    if (isOnlyInlinedStyleChild(id)) {
+      header.text = header.text.slice(0, header.text.length - suffix.length);
+      if (suffix.startsWith("\n")) header.text += "\n";
+      header.modified = true;
+      if (!header.text) drop.add(headerIndex);
+      drop.add(bodyIndex);
+      replacementMap.set(id, "");
+      continue;
+    }
+
+    const existingId = seenTextToId.get(body.text);
+    if (existingId) {
+      header.text = header.text.slice(0, header.text.length - suffix.length);
+      if (suffix.startsWith("\n")) header.text += "\n";
+      header.modified = true;
+      if (!header.text) drop.add(headerIndex);
+      drop.add(bodyIndex);
+      replacementMap.set(id, `$${existingId}`);
+    } else {
+      seenTextToId.set(body.text, id);
+      keptTextBodies.add(bodyIndex);
+    }
+  }
+
+  if (replacementMap.size === 0) return statements;
+
+  const refRe = new RegExp(`"\\$(${[...replacementMap.keys()].join("|")})"`, "g");
+  const out = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    if (drop.has(i)) continue;
+    const entry = entries[i];
+    if (!entry.parsed || keptTextBodies.has(i)) {
+      out.push(entry.stmt);
+      continue;
+    }
+    const rewritten = entry.text.replace(refRe, (_, id) => `"${replacementMap.get(id)}"`);
+    if (rewritten === entry.text && !entry.modified) {
+      out.push(entry.stmt);
+      continue;
+    }
+    out.push(`${entry.prefix}${serializeFlightString(rewritten)})`);
+  }
+  return out;
+}
 
 /**
  * Coalesces Next.js's streamed inline `self.__next_f.push(...)` `<script>` tags into a single `<script>` tag at the
- * position of the last flight chunk. Under Node 26 / CI timing Next.js can emit dozens of small flight script tags,
- * whose SHA-256 CSP hashes otherwise push the `Content-Security-Policy` header line past Wrangler's 2,000-char limit.
+ * position of the last flight chunk, and prunes redundant Flight `T` text rows for already-inlined stylesheets.
+ * Under Node 26 / CI timing Next.js can emit dozens of small flight script tags, whose SHA-256 CSP hashes otherwise
+ * push the `Content-Security-Policy` header line past Wrangler's 2,000-char limit.
  */
 export function coalesceNextFlightScripts(html) {
   const matches = [...html.matchAll(FLIGHT_SCRIPT_RE)];
   if (matches.length <= 1) return html;
-  const combined = matches.map((m) => m[1].trim().replace(/;+\s*$/, "")).join(";\n");
+  const inlinedStyleHrefs = new Set([...html.matchAll(INLINED_STYLE_HREF_RE)].map((m) => m[1]));
+  const statements = matches.map((m) => m[1].trim().replace(/;+\s*$/, ""));
+  const combined = pruneFlightTextRows(statements, inlinedStyleHrefs).join(";\n");
   let seen = 0;
   return html.replace(FLIGHT_SCRIPT_RE, () => {
     seen += 1;

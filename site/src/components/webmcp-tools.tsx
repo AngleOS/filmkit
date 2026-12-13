@@ -8,6 +8,13 @@ import { useEffect } from "react";
 // payloads come from /webmcp.json on first tool call so the page bundle stays small.
 export function WebMcpTools() {
   useEffect(() => {
+    // Skip DOM scanning and registration setup in browsers without WebMCP modelContext support.
+    if (
+      !("modelContext" in document && document.modelContext) &&
+      !("modelContext" in navigator && navigator.modelContext)
+    ) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     const dataUrl = `${process.env.SITE_BASE_PATH ?? ""}/webmcp.json`;

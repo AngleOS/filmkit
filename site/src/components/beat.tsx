@@ -25,7 +25,7 @@ export function Beat({
       as="section"
       id={id}
       aria-labelledby={`${id}-title`}
-      className={`scroll-mt-14 py-16 sm:scroll-mt-16 sm:py-24 lg:py-32 ${className ?? ""}`}
+      className={`beat-section scroll-mt-14 py-16 sm:scroll-mt-16 sm:py-24 lg:py-32 ${className ?? ""}`}
     >
       <VStack className="shell">
         <Text as="p" className="kicker mb-4 text-[12px] sm:mb-5">

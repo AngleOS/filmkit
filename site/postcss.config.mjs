@@ -1,3 +1,5 @@
+import trimUiSources, { pruneUnusedUiCss } from "./scripts/postcss-trim-ui-sources.mjs";
+
 export default {
-  plugins: { "@tailwindcss/postcss": {} },
+  plugins: [trimUiSources(), "@tailwindcss/postcss", pruneUnusedUiCss()],
 };

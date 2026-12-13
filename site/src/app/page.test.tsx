@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { Tabs, TabsList, TabsTrigger } from "@angleos/ui";
 import { checkThemeContrast, checkThemeTokens } from "@angleos/ui/checks";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
@@ -66,6 +67,62 @@ describe("the one page", () => {
 
     fireEvent.keyDown(winTab, { key: "Home" });
     await waitFor(() => expect(agentTab).toHaveAttribute("aria-selected", "true"));
+  });
+
+  it("keeps haptics silenced inside InstallTabs without wrapping RootLayout in a client provider", () => {
+    const layoutSource = readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8");
+    expect(layoutSource).not.toContain("HapticsProvider");
+
+    // Simulate a coarse-pointer phone with navigator.vibrate so @angleos/ui hapticMode() resolves to "vibrate".
+    const origMatchMedia = window.matchMedia;
+    const origVibrateDesc = Object.getOwnPropertyDescriptor(navigator, "vibrate");
+    const vibrateSpy = vi.fn(() => true);
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === "(pointer: coarse)",
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+    Object.defineProperty(navigator, "vibrate", {
+      value: vibrateSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      // Sanity check: without HapticsProvider enabled={false}, TabsTrigger emits a haptic node here.
+      const { container: controlContainer, unmount: unmountControl } = render(
+        <Tabs defaultValue="a">
+          <TabsList>
+            <TabsTrigger value="a">A</TabsTrigger>
+          </TabsList>
+        </Tabs>,
+      );
+      expect(controlContainer.querySelectorAll('[data-haptic="vibrate"]')).toHaveLength(1);
+      unmountControl();
+
+      // With Home's InstallTabs wrapping Tabs in <HapticsProvider enabled={false}>, zero haptics mount or fire.
+      const { container } = render(<Home />);
+      expect(container.querySelectorAll("[data-haptic]")).toHaveLength(0);
+      fireEvent.click(screen.getByRole("tab", { name: "npx" }));
+      expect(vibrateSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        writable: true,
+        configurable: true,
+        value: origMatchMedia,
+      });
+      if (origVibrateDesc) Object.defineProperty(navigator, "vibrate", origVibrateDesc);
+      else delete (navigator as { vibrate?: unknown }).vibrate;
+    }
   });
 
   it("copies commands through @angleos/ui CopyButton", async () => {

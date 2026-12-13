@@ -333,7 +333,7 @@ export default function Home() {
         </Beat>
       </VStack>
 
-      <VStack as="footer" className="border-t border-line">
+      <VStack as="footer" className="beat-section border-t border-line">
         <VStack className="shell gap-10 py-16 sm:py-20">
           <Text as="p" className="kicker text-[12px]">
             <Text as="span" className="text-[12px] text-pear">
