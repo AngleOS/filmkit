@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@angleos/brand':
-        specifier: ^1.20.0
-        version: 1.20.0(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       '@angleos/ui':
         specifier: ^0.37.0
         version: 0.37.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
@@ -85,8 +85,8 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@angleos/brand@1.20.0':
-    resolution: {integrity: sha512-mWCiLQMjNhuqcZSOzxJ6JcKr+Vh8yzXzTGJ0JhA6R0lWV/xEXYrs1ZuK8WnTO411OqTjyzb3KwOXtU3f0NOKYA==}
+  '@angleos/brand@1.21.0':
+    resolution: {integrity: sha512-aYsvVylMYGnsSPqcIKc2gAG/DKny7Vy/6Wxv634BlJ7aVl+TbSR36Q3qZGbAbO3yUzCrVJ6A0m/QpMbjmntT0A==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -3381,7 +3381,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@angleos/brand@1.20.0(react@19.3.1)':
+  '@angleos/brand@1.21.0(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
