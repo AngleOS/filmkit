@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@angleos/brand':
-        specifier: ^1.23.0
-        version: 1.23.0(react@19.3.1)
+        specifier: ^1.23.1
+        version: 1.23.1(react@19.3.1)
       '@angleos/ui':
-        specifier: ^0.39.0
-        version: 0.39.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: ^0.39.1
+        version: 0.39.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       geist:
         specifier: ^1.8.2
         version: 1.9.2(next@16.5.1(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -85,8 +85,8 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@angleos/brand@1.23.0':
-    resolution: {integrity: sha512-7c8wVb+9gpjjs9ejZmMI+YihQuJSBOWIA9lKrY0f2sYJw8kRVcs7APhRkhNbptk/cKuh4amo1yF/PnCOofRQ8A==}
+  '@angleos/brand@1.23.1':
+    resolution: {integrity: sha512-UI4DBz9UmAunfK6IPz0Of8Yk41cQ6ALlYkI7KKCYdsgIMmoXzCY1zwpn0HMRa3/VTM2wDqCo3EEADfMzbaUCdw==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -95,8 +95,8 @@ packages:
       react:
         optional: true
 
-  '@angleos/ui@0.39.0':
-    resolution: {integrity: sha512-CL9mKS2BQBDJUTNv2v1np86d1cy4rxauz6xLy66VrUGr+EiZ8+vDfHpai7qHRrwT8O+FlUL5Uv7+uey9VWndJg==}
+  '@angleos/ui@0.39.1':
+    resolution: {integrity: sha512-pyYHHqG/esJuF8h+/66cG0xYuKuwsvaa1A2kqco/jgrq0nyYmbsd3xRhzCGf6yYddRM1v7RPWj32nDyWM1EmaA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2656,6 +2656,15 @@ packages:
       '@types/react':
         optional: true
 
+  lucide-react@1.91.0:
+    resolution: {integrity: sha512-v8ouIvdloBZ/EMVvyCNvQ9wipkMRlo0XKEotm8cQdquuZOwfhUdh8WFSdCJpejPrFGC6Pjv2PbFajRVH8oZ7Ug==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -3381,16 +3390,16 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@angleos/brand@1.23.0(react@19.3.1)':
+  '@angleos/brand@1.23.1(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@angleos/ui@0.39.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
+  '@angleos/ui@0.39.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
       class-variance-authority: 0.7.1
       clsx: 2.1.1
       cmdk: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      lucide-react: 1.89.0(@types/react@19.3.3)(react@19.3.1)
+      lucide-react: 1.91.0(@types/react@19.3.3)(react@19.3.1)
       radix-ui: 1.8.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -5644,6 +5653,12 @@ snapshots:
     optional: true
 
   lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
+
+  lucide-react@1.91.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
