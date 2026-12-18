@@ -1,6 +1,9 @@
 <template>
   <!-- One big number rolling to its value, in the accent: a line that says what it counts over it, a unit beside it
-       ("billion", "homes") and a line under it. Sits in AL.chart, under a title placed at the top, or alone. -->
+       ("billion", "homes") and a line under it. Sits in AL.chart, under a title placed at the top, or alone. `value` can
+       be a CSV or JSON file in the studio instead, read whenever filmkit opens the film: "@data/kpis.csv" takes the
+       second column (or the only one) of the first row. `dataRow` picks the row by its label, in the first column, and
+       `dataLabel` and `dataValue` name other columns, by their header. -->
   <style>
     #root { position: absolute; inset: 0; overflow: hidden; }
     #co-box { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 12px; }

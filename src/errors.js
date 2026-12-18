@@ -219,6 +219,50 @@ export const CATALOGUE = {
     why: "The captions scene's lines are the film's captions, burned in and written to renders/<film>.srt and .vtt, " +
       "so Filmkit reads them from its data-variable-values: one JSON object, in single quotes in the HTML.",
   },
+  data_file: {
+    exit: 2,
+    message: ({ film, id, file, outside }) =>
+      `films/${film}/index.html: "${id}" reads ${file}, ${outside ? "which is outside the studio" : "and the studio has no such file"}.`,
+    fix: ({ variable }) => ["Give a CSV or JSON file's path from the studio's folder, as in", `"${variable}": "@data/revenue.csv"`],
+    why: "A bars scene's \"data\" or a counter's \"value\" can name a CSV or JSON file instead of its figures: " +
+      "\"@data/revenue.csv\" is data/revenue.csv in the folder with filmkit.json. Filmkit reads it whenever it opens " +
+      "the film, so the film shows what the file holds now. The file stays inside the studio, committed with the film.",
+  },
+  data_format: {
+    exit: 2,
+    message: ({ file, problem }) => `${file} can't be read as figures: ${problem}.`,
+    fix: ({ at, variable }) => (at ? ["Fix it at", at] : ["Export it as CSV and name that, as in", `"${variable}": "@data/revenue.csv"`]),
+    why: "A data file is CSV or JSON, by its extension. A CSV has a header row, then a row a bar; a field with a comma " +
+      "in it is quoted (\"1,200\"). A JSON file is an array of objects, one a row, as [{\"year\": \"2024\", " +
+      "\"revenue\": 2600}], or one object of label: value, as {\"2024\": 2600}.",
+  },
+  data_column: {
+    exit: 2,
+    message: ({ film, id, file, column, columns }) =>
+      `films/${film}/index.html: "${id}" reads the column "${column}" of ${file}, which has ${list(columns)}.`,
+    fix: ({ option, columns }) => ["Name one of them, as in", `"${option}": "${columns[0] ?? "value"}"`],
+    why: "A scene takes its labels from a data file's first column and its values from the second (or its only one). " +
+      "\"dataLabel\" and \"dataValue\" name other columns, by their header, as the file spells it.",
+  },
+  data_row: {
+    exit: 2,
+    message: ({ film, id, file, row, labels }) =>
+      row === undefined
+        ? `films/${film}/index.html: "${id}" reads ${file}, which has no rows under its header.`
+        : `films/${film}/index.html: "${id}" reads the row "${row}" of ${file}, which has ${list(labels.slice(0, 12))}${labels.length > 12 ? "…" : ""}.`,
+    fix: ({ file, row, labels }) => (row === undefined ? ["Add a row a figure to", file] : ["Name one of them, as in", `"dataRow": "${labels[0]}"`]),
+    why: "A bars scene draws a bar for each row of its data file; a counter rolls to one row's value: the first, or " +
+      "the one whose label (the first column, or \"dataLabel\") is \"dataRow\".",
+  },
+  data_number: {
+    exit: 2,
+    message: ({ file, place, column, cell }) => `${file}, ${place}: ${column} is "${cell}", which isn't a number.`,
+    fix: () => ["Write it as a number, as in", "1200, 1,200, $1,200 or 12.5%"],
+    why: "Bars are drawn to scale and a counter rolls to its value, so each value in a data file is a number. It may " +
+      "carry a sign, a currency sign ($ € £ ¥), thousands grouped by commas or spaces, a decimal point and a %; the " +
+      "scene's own prefix, suffix and format print it. A decimal comma (1,5) isn't read, as it can't be told from a " +
+      "thousands separator.",
+  },
   unknown_scene: {
     exit: 2,
     message: ({ film, scene }) => `films/${film}/index.html uses kit/scenes/${scene}.html, and the kit has no scene "${scene}".`,

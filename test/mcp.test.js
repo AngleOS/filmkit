@@ -113,6 +113,24 @@ test("check_film checks the smoke film in each format", { skip: !hasFfmpeg && "n
   assert.equal(checked.sound.built, true);
 });
 
+test("the tools build a film from its data files as they are now: a bad value is a tool error", async () => {
+  const result = await call("snapshot_film", { film: "infographics", format: "16x9", at: [3] });
+  assert.equal(result.isError, false);
+  const master = readFileSync(join(studio, "build", "infographics", "16x9", "index.html"), "utf8");
+  assert.match(master, /"data":"Jan: 12\\nFeb: 19\\nMar: 26\\nApr: 37"/);
+  assert.match(master, /"value":12480,"lead"/);
+  const csv = join(studio, "data", "films-shipped.csv");
+  const kept = readFileSync(csv, "utf8");
+  writeFileSync(csv, kept.replace("Apr,37", "Apr,TBC"));
+  try {
+    const failed = await call("snapshot_film", { film: "infographics", format: "16x9", at: [3] });
+    assert.equal(failed.isError, true);
+    assert.match(failed.content[0].text ?? "", /^data\/films-shipped\.csv, line 5: films shipped is "TBC", which isn't a number\./);
+  } finally {
+    writeFileSync(csv, kept);
+  }
+});
+
 test("snapshot_film returns a PNG per time, only the times asked for, and a text item with their paths", async () => {
   const result = await call("snapshot_film", { film: "smoke", format: "1x1", at: [1, 2.5] });
   assert.equal(result.isError, false);

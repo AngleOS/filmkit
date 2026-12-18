@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sceneStarts } from "./build/captions.js";
+import { bindData } from "./build/data.js";
 import { startTags } from "./build/html.js";
 import { fail } from "./errors.js";
 import { readJson } from "./json.js";
@@ -22,7 +23,8 @@ export const FORMATS = Object.keys(SIZES);
 /**
  * @typedef {{ dir: string, name: string, formats: string[], theme: import("./theme.js").Theme, renders: string }} Studio
  *   `name` is the brand or product the films are for, which templates fill in; `renders` is the folder renders go to
- * @typedef {{ name: string, dir: string, html: string, root: Record<string, string> }} Film
+ * @typedef {{ name: string, dir: string, html: string, root: Record<string, string>, data: string[] }} Film
+ *   `html` is the master with its data files read into its scenes; `data` is those files' paths
  */
 
 /**
@@ -59,7 +61,7 @@ function findStudio(from) {
 }
 
 /**
- * A film in the studio, with its master and the root composition's attributes.
+ * A film in the studio, with its master, the root composition's attributes and the data files its scenes read.
  * @param {Studio} studio
  * @param {string | undefined} name
  * @returns {Film}
@@ -84,7 +86,7 @@ export function openFilm(studio, name) {
     const scene = tag.attrs["data-composition-src"]?.match(/^kit\/scenes\/(.+)\.html$/)?.[1];
     if (scene && !scenes.includes(scene)) throw fail("unknown_scene", { film: name, scene, scenes });
   }
-  return { name, dir, html, root: root.attrs };
+  return { name, dir, ...bindData(studio.dir, name, html), root: root.attrs };
 }
 
 /** The studio's films: each folder of films/ with an index.html. @param {Studio} studio */

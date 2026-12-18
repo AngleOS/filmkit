@@ -4,7 +4,7 @@
 // symlink that leaves the project.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PACKAGE, SIZES } from "../studio.js";
 import { brandJs, themeCss } from "../theme.js";
@@ -68,7 +68,8 @@ export function writeMaster(out, html, format) {
 /**
  * What a format is assembled from, by name: a change in any of them changes the format. The theme counts by its folders
  * and its logo here; its values and the studio's name, which compile to theme.css and brand.js, count in the hash. The
- * film's sound counts once it's built, so build it first.
+ * data files the film's scenes read count, wherever they are in the studio. The film's sound counts once it's built,
+ * so build it first.
  * @param {import("../studio.js").Studio} studio
  * @param {import("../studio.js").Film} film
  */
@@ -76,7 +77,8 @@ export function sources(studio, film) {
   const sound = soundPath(studio, film);
   const { dirs, mark } = studio.theme;
   const themes = Object.fromEntries(dirs.map((dir, i) => [`theme-${i}`, dir]));
-  return { kit: join(PACKAGE, "kit"), gsap: GSAP, ...themes, ...(mark && { mark }), film: film.dir, project: PROJECT, ...(existsSync(sound) && { sound }) };
+  const data = Object.fromEntries(film.data.map((file) => [`data:${relative(studio.dir, file)}`, file]));
+  return { kit: join(PACKAGE, "kit"), gsap: GSAP, ...themes, ...(mark && { mark }), film: film.dir, ...data, project: PROJECT, ...(existsSync(sound) && { sound }) };
 }
 
 /**

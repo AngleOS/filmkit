@@ -8,6 +8,7 @@ touches your films.
 filmkit.json        the brand's name, its theme, the default formats, where renders go
 brand/              logo.svg (the mark the default themes reveal), and the theme `filmkit brand` writes
 films/<film>/       brief.md, index.html (the master), compositions/, sound.json, the film's own images
+data/               CSV and JSON files the films' charts read (any folder in the studio works)
 CLAIMS.md           every word on screen, with its source; a ⚑ row holds back posting
 POSTING.md          where each render goes, with its copy per platform
 AGENTS.md           points your agent at the filmkit skill
@@ -71,6 +72,39 @@ know, or a value it can't use, stops it with a message that names the key and wh
 
 The kit's paths (`kit/…`) don't exist in `films/`: each build copies the kit and your theme in beside the film. The
 scenes and their variables are in the [scenes reference](scenes.md).
+
+## Data files
+A `bars` scene's `data` and a `counter` scene's `value` can name a CSV or JSON file instead of holding the figures,
+so a chart follows the spreadsheet it comes from. Write `@` and the file's path from the studio's folder:
+
+```html
+<div id="revenue" data-composition-id="revenue" data-composition-src="kit/scenes/bars.html" data-start="0"
+  data-duration="5" data-track-index="1" data-variable-values='{"data":"@data/revenue.csv","prefix":"$"}'></div>
+```
+
+```csv
+year,revenue,customers
+2023,"1,900",120
+2024,"2,600",164
+2025,3700,210
+```
+
+- **`bars`** draws a bar for each row: the label from the first column, the value from the second. `"dataLabel"` and
+  `"dataValue"` name other columns by their header, as in `"dataValue": "customers"`.
+- **`counter`** rolls to the second column (or the only one) of the first row. `"dataRow": "2024"` picks the row whose
+  label, in the first column or the `"dataLabel"` column, is 2024.
+- **CSV** has a header row. A field with a comma in it is quoted (`"1,900"`), and a file exported with `;` or tabs
+  between its fields reads too.
+- **JSON** is an array of objects, a row each (`[{"year": "2024", "revenue": 2600}]`), or one object of label and
+  value (`{"2024": 2600}`).
+- **Values** are numbers. They may carry a sign, `$`, `€`, `£` or `¥`, thousands grouped by commas or spaces, a decimal
+  point and `%`. The scene's own `prefix`, `suffix` and `format` set how they're printed. A decimal comma (`1,5`) stops
+  the build, as it reads the same as a thousands separator.
+
+Every command reads the file when it opens the film, so `check`, `render`, `snapshot` and the MCP tools all see what
+it holds now. Saving it rebuilds the film's formats on the next run, and `preview` reloads on it. A missing file,
+column or row, or a value that isn't a number, stops the command with the file and the line: `filmkit explain
+data_file` (or `data_format`, `data_column`, `data_row`, `data_number`) says more.
 
 ## `CLAIMS.md` and `POSTING.md`
 `CLAIMS.md` lists every word a film shows, with the source a reviewer can check it against, one section per film:
