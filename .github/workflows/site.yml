@@ -8,8 +8,9 @@ name: site
 # https://filmkit.anglehq.net (checked with live-checks.mjs and live Lighthouse). live-checks counts a deploy as live
 # only after LIVE_CHECK_STABLE (3) passes in a row, and live Lighthouse retries a run with a CSP violation, because
 # mid-rollout some edges still send the old build's CSP over the new HTML (filmkit#247). GitHub-hosted ubuntu-latest
-# only: the repo is public (filmkit#162). The Angle brand files the site imports (src/app/icon.svg, src/app/angle-palette.css,
-# src/lib/angle-brand.ts) are gitignored and generated from @angleos/brand by the root's `npm ci` prepare script.
+# only: the repo is public (filmkit#162). The Angle brand files the site imports (src/app/icon.svg,
+# src/app/angle-palette.css, src/lib/angle-brand.ts) are gitignored and generated from @angleos/brand by the root's
+# `npm ci` prepare script.
 on:
   pull_request:
     paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'scripts/ui-coverage-comment.js', 'package-lock.json', '.npmrc']
