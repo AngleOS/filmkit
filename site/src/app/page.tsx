@@ -9,6 +9,7 @@ import { InstallTabs } from "@/components/install-tabs";
 import { Lockup } from "@/components/lockup";
 import { Viewfinder } from "@/components/viewfinder";
 import {
+  ANGLE_URL,
   agentApps,
   agentPrompt,
   asset,
@@ -367,7 +368,11 @@ export default function Home() {
                 <Lockup />
               </Text>
               <Text as="span" tone="muted" className="text-[14px]">
-                Made by Angle: private AI on open models.
+                Made by{" "}
+                <a className="text-link" href={ANGLE_URL}>
+                  Angle
+                </a>
+                : private AI on open models.
               </Text>
             </VStack>
             <Wrap as="ul" className="gap-x-6 gap-y-3 text-[14px] text-muted-foreground">
