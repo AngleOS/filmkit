@@ -4,6 +4,7 @@ import type { InstallPath } from "@/components/install-tabs";
 
 export const SITE_URL = "https://filmkit.anglehq.net/";
 export const REPO_URL = "https://github.com/AngleOS/filmkit";
+export const ANGLE_URL = "https://anglehq.net/";
 export const asset = (path: string) => `${process.env.SITE_BASE_PATH ?? ""}${path}`;
 
 export const examples = [
