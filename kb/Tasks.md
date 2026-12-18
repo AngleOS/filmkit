@@ -4,12 +4,12 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## In Review
 
-- [Site deploy: wait for a stable edge before live Lighthouse (stale CSP fails the gate)](https://github.com/AngleOS/filmkit/issues/247) `filmkit#247` · Medium
+- [Release filmkit to npm from Conventional Commits with release-please](https://github.com/AngleOS/filmkit/issues/248) `filmkit#248` · Medium
 
 ## Todo
 
-- [Release filmkit to npm from Conventional Commits with release-please](https://github.com/AngleOS/filmkit/issues/248) `filmkit#248` · Medium
 - [Data binding: fill bars and counter from a CSV or JSON file in the studio](https://github.com/AngleOS/filmkit/issues/249) `filmkit#249` · Low
+- [Confirm the master `site` deploy is green after the stable-edge gate (filmkit#247)](https://github.com/AngleOS/filmkit/issues/251) `filmkit#251` · Medium
 
 ## Done
 
