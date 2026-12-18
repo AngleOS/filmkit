@@ -1,6 +1,9 @@
 // Lighthouse gate (mobile + desktop) for the built site (served via scripts/serve.mjs under the real out/_headers)
 // or a live SITE_ORIGIN. Asserts category scores, cache/render-blocking/legacy-JS/image-delivery/dependency-tree
-// insights, and non-vacuous Agentic Browsing audits (llms.txt, ARD schema, and every expected WebMCP tool).
+// insights, and non-vacuous Agentic Browsing audits (llms.txt, ARD schema, and every expected WebMCP tool). On a live
+// SITE_ORIGIN a run whose console shows a CSP violation is retried rather than counted: mid-rollout an edge can still
+// send the previous build's CSP, which blocks the new HTML's hashed inline scripts (filmkit#247). A violation on the
+// last attempt fails the gate.
 //   node scripts/lighthouse.mjs
 //   SITE_ORIGIN=https://filmkit.anglehq.net node scripts/lighthouse.mjs
 import { execFile } from "node:child_process";
@@ -158,6 +161,10 @@ export function evaluateReport(
     }
   }
 
+  for (const violation of cspViolations(lhr)) {
+    errors.push(`${formFactor}: CSP violation: ${violation.slice(0, 300)}`);
+  }
+
   const tools = reportedWebMcpTools(lhr);
   const missingTools = EXPECTED_WEBMCP_TOOLS.filter((name) => !tools.includes(name));
   if (missingTools.length > 0) {
@@ -197,6 +204,18 @@ export function formatSummary(results) {
   return `### Lighthouse\n\n${rows.join("\n")}\n`;
 }
 
+/** Returns the CSP violations Chrome logged during a run (`errors-in-console`, then `inspector-issues`). */
+export function cspViolations(lhr) {
+  const logged = (lhr.audits?.["errors-in-console"]?.details?.items ?? [])
+    .map((item) => String(item?.description ?? "").trim())
+    .filter((text) => /Content Security Policy/i.test(text));
+  if (logged.length > 0) return logged;
+  const issues = lhr.audits?.["inspector-issues"]?.details?.items ?? [];
+  return issues.some((item) => item?.issueType === "Content security policy")
+    ? ["Chrome reported a Content Security Policy issue"]
+    : [];
+}
+
 const TRANSIENT_LH_ERRORS = /\b(?:NO_NAVSTART|NO_FCP|PROTOCOL_TIMEOUT)\b/;
 
 /** Whether a Lighthouse CLI error is a transient Chrome trace flake worth retrying. */
@@ -233,58 +252,97 @@ export function buildChromeFlags({ hostMap } = {}) {
   ].join(" ");
 }
 
-async function runPreset({ url, preset, runs, outDir, configPath, hostMap }) {
-  const lhBin = resolve("node_modules/.bin/lighthouse");
-  const chromeFlags = buildChromeFlags({ hostMap });
+/**
+ * Collects up to `runs` reports from `runOnce(attempt)` within `runs + 2` attempts, retrying transient Chrome trace
+ * flakes and, when `live`, CSP violations (after `retryDelayMs`, so a lagging edge can catch up). Returns the best run,
+ * or the last attempt's report if it still shows a CSP violation.
+ * @param {{preset: keyof typeof BUDGETS, runs: number, runOnce: (attempt: number) => Promise<any>, live?: boolean,
+ *   retryDelayMs?: number, sleep?: (ms: number) => Promise<unknown>, log?: Pick<Console, "log" | "warn">}} options
+ */
+export async function collectRuns({
+  preset,
+  runs,
+  runOnce,
+  live = false,
+  retryDelayMs = 10_000,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  log = console,
+}) {
   const collected = [];
   const maxAttempts = runs + 2;
   let attempt = 0;
   while (collected.length < runs && attempt < maxAttempts) {
     attempt += 1;
-    const reportPath = join(outDir, `${preset}-run-${attempt}.json`);
-    const args = [
-      url,
-      "--output=json",
-      `--output-path=${reportPath}`,
-      `--config-path=${configPath}`,
-      `--chrome-flags=${chromeFlags}`,
-      "--quiet",
-    ];
+    let lhr;
     try {
-      await execFileAsync(lhBin, args, {
-        env: process.env.CHROME_PATH
-          ? { ...process.env, CHROME_PATH: process.env.CHROME_PATH }
-          : process.env,
-      });
+      lhr = await runOnce(attempt);
     } catch (error) {
       if (isTransientLighthouseError(error) && attempt < maxAttempts) {
-        console.warn(
+        log.warn(
           `${preset} attempt ${attempt}/${maxAttempts}: transient Lighthouse error, retrying`,
         );
         continue;
       }
       throw error;
     }
-    const lhr = JSON.parse(await readFile(reportPath, "utf8"));
     if (lhr.runtimeError && TRANSIENT_LH_ERRORS.test(String(lhr.runtimeError.code ?? ""))) {
       if (attempt < maxAttempts) {
-        console.warn(
+        log.warn(
           `${preset} attempt ${attempt}/${maxAttempts}: transient Lighthouse runtimeError (${lhr.runtimeError.code}), retrying`,
         );
         continue;
       }
       throw new Error(`Lighthouse ${preset} runtimeError: ${lhr.runtimeError.code}`);
     }
+    const blocked = live ? cspViolations(lhr) : [];
+    if (blocked.length > 0) {
+      if (attempt === maxAttempts) return lhr;
+      log.warn(
+        `${preset} attempt ${attempt}/${maxAttempts}: CSP violation (an edge may still serve the previous build's headers), retrying: ${blocked[0].slice(0, 200)}`,
+      );
+      await sleep(retryDelayMs);
+      continue;
+    }
     collected.push(lhr);
     const perf = Math.round((lhr.categories?.performance?.score ?? 0) * 100);
     const bench = Math.round(lhr.environment?.benchmarkIndex ?? 0);
-    console.log(`${preset} run ${collected.length}/${runs}: perf=${perf}, benchmarkIndex=${bench}`);
+    log.log(`${preset} run ${collected.length}/${runs}: perf=${perf}, benchmarkIndex=${bench}`);
     if ((lhr.categories?.performance?.score ?? 0) >= BUDGETS[preset].performance) break;
   }
   if (collected.length === 0) {
     throw new Error(`Lighthouse ${preset}: no successful run after ${attempt} attempts`);
   }
   return bestRun(collected);
+}
+
+async function runPreset({ url, preset, runs, outDir, configPath, hostMap, live }) {
+  const lhBin = resolve("node_modules/.bin/lighthouse");
+  const chromeFlags = buildChromeFlags({ hostMap });
+  return collectRuns({
+    preset,
+    runs,
+    live,
+    runOnce: async (attempt) => {
+      const reportPath = join(outDir, `${preset}-run-${attempt}.json`);
+      await execFileAsync(
+        lhBin,
+        [
+          url,
+          "--output=json",
+          `--output-path=${reportPath}`,
+          `--config-path=${configPath}`,
+          `--chrome-flags=${chromeFlags}`,
+          "--quiet",
+        ],
+        {
+          env: process.env.CHROME_PATH
+            ? { ...process.env, CHROME_PATH: process.env.CHROME_PATH }
+            : process.env,
+        },
+      );
+      return JSON.parse(await readFile(reportPath, "utf8"));
+    },
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -315,6 +373,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       outDir,
       configPath: mobileConfigPath,
       hostMap,
+      live: Boolean(liveOrigin),
     });
     const desktop = await runPreset({
       url: `${origin}/`,
@@ -323,6 +382,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       outDir,
       configPath: desktopConfigPath,
       hostMap,
+      live: Boolean(liveOrigin),
     });
 
     const summary = formatSummary({ Mobile: mobile, Desktop: desktop });

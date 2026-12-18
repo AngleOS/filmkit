@@ -1,9 +1,11 @@
 // Live checks run after `wrangler deploy` in site.yml: first against filmkit-staging.anglehq.net (gating production),
 // then against filmkit.anglehq.net. Also provides `--account-id` so wrangler can deploy with a zone-scoped API token
 // without calling /memberships, and `--clear-legacy-cname <hostname> <target>` to remove the legacy GitHub Pages CNAME
-// before attaching the Workers Custom Domain (Cloudflare error 100117; idempotent no-op once gone). Retries
-// LIVE_CHECK_TRIES times (default 18) sleeping LIVE_CHECK_DELAY_MS ms (default 10000) between tries while a newly
-// attached Worker custom domain or cert propagates.
+// before attaching the Workers Custom Domain (Cloudflare error 100117; idempotent no-op once gone). Tries up to
+// LIVE_CHECK_TRIES times (default 18), LIVE_CHECK_DELAY_MS ms apart (default 10000), while a newly attached Worker
+// custom domain or cert propagates, and counts the deploy as live only after LIVE_CHECK_STABLE passes in a row
+// (default 3): during a rollout one fetch can reach an edge with the new build while the next still gets the old
+// build's CSP over the new HTML, which blocks the page's hashed inline scripts (filmkit#247).
 //   node scripts/live-checks.mjs [out] [https://filmkit.anglehq.net]
 //   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --account-id
 //   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --clear-legacy-cname filmkit.anglehq.net angleos.github.io
@@ -318,6 +320,46 @@ export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
   return failures;
 }
 
+/**
+ * Runs `checkOnce` up to `tries` times, `delayMs` apart, and resolves true once it has passed `stable` times in a row.
+ * Any failure resets the count.
+ */
+export async function waitUntilLive({
+  label,
+  checkOnce,
+  tries,
+  stable,
+  delayMs,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  log = console.log,
+}) {
+  if (!(Number.isInteger(stable) && stable >= 1 && Number.isInteger(tries) && tries >= stable)) {
+    throw new Error(
+      `${label}: need whole numbers 1 <= LIVE_CHECK_STABLE (${stable}) <= LIVE_CHECK_TRIES (${tries})`,
+    );
+  }
+  let streak = 0;
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    let failures;
+    try {
+      failures = await checkOnce();
+    } catch (error) {
+      failures = [error instanceof Error ? error.message : String(error)];
+    }
+    if (failures.length === 0) {
+      streak += 1;
+      log(`${label}: ok (attempt ${attempt}/${tries}, ${streak}/${stable} in a row)`);
+      if (streak >= stable) return true;
+    } else {
+      streak = 0;
+      log(`${label} attempt ${attempt}/${tries} failed:`);
+      for (const f of failures) log(`  - ${f}`);
+    }
+    if (attempt < tries) await sleep(delayMs);
+  }
+  return false;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv.includes("--account-id")) {
     const token = process.env.CLOUDFLARE_API_TOKEN;
@@ -355,22 +397,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 
   const outDir = process.argv[2] ?? "out";
   const origin = process.argv[3] ?? "https://filmkit.anglehq.net";
-  const maxTries = Number(process.env.LIVE_CHECK_TRIES ?? 18);
-  const delayMs = Number(process.env.LIVE_CHECK_DELAY_MS ?? 10_000);
-  let lastFailures = [];
-  for (let attempt = 1; attempt <= maxTries; attempt++) {
-    try {
-      lastFailures = await check({ outDir, origin });
-    } catch (error) {
-      lastFailures = [error instanceof Error ? error.message : String(error)];
-    }
-    if (lastFailures.length === 0) {
-      console.log(`live-checks(${origin}): ok (attempt ${attempt}/${maxTries})`);
-      process.exit(0);
-    }
-    console.log(`live-checks(${origin}) attempt ${attempt}/${maxTries} failed:`);
-    for (const f of lastFailures) console.log(`  - ${f}`);
-    if (attempt < maxTries) await new Promise((r) => setTimeout(r, delayMs));
-  }
-  process.exit(1);
+  const live = await waitUntilLive({
+    label: `live-checks(${origin})`,
+    checkOnce: () => check({ outDir, origin }),
+    tries: Number(process.env.LIVE_CHECK_TRIES ?? 18),
+    stable: Number(process.env.LIVE_CHECK_STABLE ?? 3),
+    delayMs: Number(process.env.LIVE_CHECK_DELAY_MS ?? 10_000),
+  });
+  process.exit(live ? 0 : 1);
 }
