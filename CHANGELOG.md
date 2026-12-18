@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/AngleOS/filmkit/compare/v0.2.0...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* **build:** bind bars and counter to CSV or JSON data files ([#254](https://github.com/AngleOS/filmkit/issues/254)) ([a700aea](https://github.com/AngleOS/filmkit/commit/a700aea14630ca98cb5a089f0a8b9c4240f2ce96))
+
 ## [0.2.0](https://github.com/AngleOS/filmkit/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
