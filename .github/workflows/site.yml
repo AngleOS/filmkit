@@ -5,8 +5,10 @@ name: site
 # SEO, Agentic Browsing, cache/render-blocking/legacy-JS/image-delivery insights, and explicit WebMCP tool checks).
 # On master it deploys to Cloudflare Workers static assets (D-20261212-203-delegated): first filmkit-site-staging on
 # https://filmkit-staging.anglehq.net (checked with scripts/live-checks.mjs), then filmkit-site on
-# https://filmkit.anglehq.net (checked with live-checks.mjs and live Lighthouse). GitHub-hosted ubuntu-latest only:
-# the repo is public (filmkit#162). The Angle brand files the site imports (src/app/icon.svg, src/app/angle-palette.css,
+# https://filmkit.anglehq.net (checked with live-checks.mjs and live Lighthouse). live-checks counts a deploy as live
+# only after LIVE_CHECK_STABLE (3) passes in a row, and live Lighthouse retries a run with a CSP violation, because
+# mid-rollout some edges still send the old build's CSP over the new HTML (filmkit#247). GitHub-hosted ubuntu-latest
+# only: the repo is public (filmkit#162). The Angle brand files the site imports (src/app/icon.svg, src/app/angle-palette.css,
 # src/lib/angle-brand.ts) are gitignored and generated from @angleos/brand by the root's `npm ci` prepare script.
 on:
   pull_request:
@@ -156,6 +158,7 @@ jobs:
         run: pnpm exec wrangler deploy --env ""
       - name: Check production
         run: node scripts/live-checks.mjs out https://filmkit.anglehq.net
+      # A CSP violation is retried inside the run budget (an edge may lag the rollout); one on the last attempt fails.
       - name: Lighthouse (live production)
         env:
           SITE_ORIGIN: https://filmkit.anglehq.net

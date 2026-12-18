@@ -16,6 +16,8 @@ import {
 import {
   buildChromeFlags,
   buildLighthouseConfig,
+  collectRuns,
+  cspViolations,
   EXPECTED_WEBMCP_TOOLS,
   evaluateReport,
   isOnlyBeaconDependencyChain,
@@ -23,7 +25,12 @@ import {
   REQUIRED_AGENTIC_AUDITS,
   REQUIRED_INSIGHTS,
 } from "../../scripts/lighthouse.mjs";
-import { blockedScripts, check, clearLegacyCname } from "../../scripts/live-checks.mjs";
+import {
+  blockedScripts,
+  check,
+  clearLegacyCname,
+  waitUntilLive,
+} from "../../scripts/live-checks.mjs";
 import trimUiSources, {
   extractUsedLayoutClasses,
   pruneUnusedUiCss,
@@ -43,6 +50,25 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+/** Writes a minimal built site (index.html with a hashed inline script, agent files, _headers) to a temp dir. */
+async function writeBuiltSite(scriptBody = "self.__next_f.push([1])") {
+  const dir = await mkdtemp(join(tmpdir(), "filmkit-site-"));
+  tempDirs.push(dir);
+  await mkdir(join(dir, "_next/static/chunks"), { recursive: true });
+  await mkdir(join(dir, ".well-known"), { recursive: true });
+  // Include an unquoted CSS url(/_next/static/...) before <script src=...> so live-checks proves it reads href/src.
+  const html = `<!doctype html><html><head><style>@font-face{src:url(/_next/static/media/fake.woff2)}</style><script src="/_next/static/chunks/a.js"></script><script>${scriptBody}</script></head><body>ok</body></html>`;
+  await writeFile(join(dir, "index.html"), html);
+  await writeFile(join(dir, "404.html"), "<!doctype html><html><body>404</body></html>");
+  await writeFile(join(dir, "_next/static/chunks/a.js"), "console.log(1);");
+  await writeFile(join(dir, "llms.txt"), "# Angle Filmkit\n");
+  await writeFile(join(dir, "llms-full.txt"), "# Angle Filmkit full\n");
+  await writeFile(join(dir, ".well-known/ard.json"), '{"entries":[]}\n');
+  await writeFile(join(dir, "webmcp.json"), "{}\n");
+  await writeFile(join(dir, "_headers"), headersFile({ scripts: [cspHash(scriptBody)] }));
+  return dir;
+}
 
 describe("_headers, flight coalescing and serve.mjs", () => {
   it("coalesces many streamed Next.js flight scripts into one script while preserving non-flight scripts", () => {
@@ -202,23 +228,7 @@ describe("_headers, flight coalescing and serve.mjs", () => {
   });
 
   it("serves static files with _headers rules, gzip and 404 page, and passes live-checks even with CSS url()", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "filmkit-site-"));
-    tempDirs.push(dir);
-    await mkdir(join(dir, "_next/static/chunks"), { recursive: true });
-    await mkdir(join(dir, ".well-known"), { recursive: true });
-
-    const scriptBody = "self.__next_f.push([1])";
-    // Include an unquoted CSS url(/_next/static/...) before <script src=...> so live-checks proves it reads href/src.
-    const html = `<!doctype html><html><head><style>@font-face{src:url(/_next/static/media/fake.woff2)}</style><script src="/_next/static/chunks/a.js"></script><script>${scriptBody}</script></head><body>ok</body></html>`;
-    await writeFile(join(dir, "index.html"), html);
-    await writeFile(join(dir, "404.html"), "<!doctype html><html><body>404</body></html>");
-    await writeFile(join(dir, "_next/static/chunks/a.js"), "console.log(1);");
-    await writeFile(join(dir, "llms.txt"), "# Angle Filmkit\n");
-    await writeFile(join(dir, "llms-full.txt"), "# Angle Filmkit full\n");
-    await writeFile(join(dir, ".well-known/ard.json"), '{"entries":[]}\n');
-    await writeFile(join(dir, "webmcp.json"), "{}\n");
-    await writeFile(join(dir, "_headers"), headersFile({ scripts: [cspHash(scriptBody)] }));
-
+    const dir = await writeBuiltSite();
     const { server, url } = await serve(dir, 0);
     try {
       const failures = await check({ outDir: dir, origin: url, fetchImpl: fetch });
@@ -237,6 +247,71 @@ describe("_headers, flight coalescing and serve.mjs", () => {
       };
       const afterTamper = await check({ outDir: dir, origin: url, fetchImpl: tamperedFetch });
       expect(afterTamper.some((f) => f.includes("differs from the built index.html"))).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("counts a deploy as live only after LIVE_CHECK_STABLE passes in a row while an edge flips to the old CSP", async () => {
+    const dir = await writeBuiltSite();
+    const { server, url } = await serve(dir, 0);
+    // The previous build's CSP, in the exact form _headers gives Cloudflare: its script hash no longer matches.
+    const staleCsp = applyHeaderRules(
+      parseHeaders(headersFile({ scripts: [cspHash("self.__next_f.push([0])")] })),
+      "/",
+      "127.0.0.1",
+    )["Content-Security-Policy"];
+    let stale = false;
+    const edgeFetch: typeof fetch = async (input, init) => {
+      const res = await fetch(input, init);
+      if (!stale || String(input) !== `${url}/`) return res;
+      const headers = new Headers(res.headers);
+      headers.set("Content-Security-Policy", staleCsp ?? "");
+      return new Response(await res.text(), { status: res.status, headers });
+    };
+    const run = async (rounds: boolean[], stable: number) => {
+      const lines: string[] = [];
+      const sleeps: number[] = [];
+      let round = 0;
+      const live = await waitUntilLive({
+        label: "live-checks(test)",
+        checkOnce: () => {
+          stale = rounds[round++] ?? false;
+          return check({ outDir: dir, origin: url, fetchImpl: edgeFetch });
+        },
+        tries: rounds.length,
+        stable,
+        delayMs: 10_000,
+        sleep: async (ms: number) => {
+          sleeps.push(ms);
+        },
+        log: (line: string) => lines.push(line),
+      });
+      return { live, rounds: round, lines, sleeps };
+    };
+    try {
+      // Pass, stale, then three clean passes: live on the 5th check, not the 1st.
+      const flaky = await run([false, true, false, false, false, false], 3);
+      expect(flaky).toMatchObject({
+        live: true,
+        rounds: 5,
+        sleeps: [10_000, 10_000, 10_000, 10_000],
+      });
+      expect(flaky.lines).toContain("live-checks(test): ok (attempt 1/6, 1/3 in a row)");
+      expect(flaky.lines).toContain("live-checks(test): ok (attempt 5/6, 3/3 in a row)");
+      expect(
+        flaky.lines.some(
+          (l) => l.includes("Content-Security-Policy") && l.includes(staleCsp ?? "?"),
+        ),
+      ).toBe(true);
+      expect(flaky.lines.some((l) => l.includes("runs an inline script"))).toBe(true);
+
+      // An edge that keeps serving the old CSP every third request never gives three in a row: not live.
+      const flapping = await run([false, false, true, false, false, true], 3);
+      expect(flapping).toMatchObject({ live: false, rounds: 6 });
+
+      // A stable count above the tries can never be met: refuse to start rather than fail late.
+      await expect(run([false], 3)).rejects.toThrow(/LIVE_CHECK_STABLE/);
     } finally {
       server.close();
     }
@@ -373,6 +448,143 @@ describe("lighthouse gate evaluation", () => {
     ).toBe(true);
     expect(isTransientLighthouseError(new Error("PROTOCOL_TIMEOUT waiting for page"))).toBe(true);
     expect(isTransientLighthouseError(new Error("ECONNREFUSED 127.0.0.1:3000"))).toBe(false);
+  });
+
+  // Rows as Lighthouse 13.8 reports them when Chromium blocks a hashed inline script under a stale CSP.
+  function staleCspReport() {
+    const report = passingReport();
+    report.categories["best-practices"].score = 0.96;
+    report.audits["errors-in-console"] = {
+      score: 0,
+      details: {
+        items: [
+          {
+            source: "security",
+            description:
+              "Refused to execute inline script because it violates the following Content Security Policy directive: \"script-src 'self' https://static.cloudflareinsights.com 'sha256-dUvE/SUh44IQFFDNhtwatS1k='\". Either the 'unsafe-inline' keyword, a hash ('sha256-VDod/fDF3QfVO1As='), or a nonce ('nonce-...') is required to enable inline execution.\n",
+            sourceLocation: { type: "source-location", url: "https://filmkit.anglehq.net/" },
+          },
+        ],
+      },
+    };
+    report.audits["inspector-issues"] = {
+      score: 0,
+      details: {
+        items: [
+          { issueType: "Content security policy", subItems: { type: "subitems", items: [] } },
+        ],
+      },
+    };
+    report.audits["webmcp-schema-validity"] = { score: null, scoreDisplayMode: "notApplicable" };
+    report.audits["webmcp-registered-tools"] = { score: 1, details: { items: [] } };
+    return report;
+  }
+
+  it("reads CSP violations from errors-in-console, falling back to inspector-issues", () => {
+    const report = staleCspReport();
+    expect(cspViolations(report)).toEqual([
+      expect.stringMatching(/^Refused to execute inline script .*sha256-VDod/),
+    ]);
+    report.audits["errors-in-console"] = { score: 1, details: { items: [] } };
+    expect(cspViolations(report)).toEqual(["Chrome reported a Content Security Policy issue"]);
+    // Unrelated console errors are not CSP violations.
+    const other = passingReport();
+    other.audits["errors-in-console"] = {
+      score: 0,
+      details: { items: [{ source: "network", description: "Failed to load resource: 404" }] },
+    };
+    expect(cspViolations(other)).toEqual([]);
+    expect(evaluateReport(staleCspReport(), "mobile").errors).toEqual(
+      expect.arrayContaining([
+        "mobile: best-practices 96 < 100",
+        expect.stringMatching(/^mobile: CSP violation: Refused to execute inline script/),
+      ]),
+    );
+  });
+
+  describe("collectRuns", () => {
+    const quiet = () => {
+      const warnings: string[] = [];
+      return { warnings, log: { log: () => {}, warn: (line: string) => warnings.push(line) } };
+    };
+    const runner = (reports: Record<string, unknown>[]) => {
+      const calls: number[] = [];
+      return {
+        calls,
+        runOnce: async (attempt: number) => {
+          calls.push(attempt);
+          return reports[attempt - 1];
+        },
+      };
+    };
+
+    it("on a live origin retries a stale-CSP run without counting it", async () => {
+      const { warnings, log } = quiet();
+      const sleeps: number[] = [];
+      const clean = passingReport();
+      const { calls, runOnce } = runner([staleCspReport(), clean]);
+      const best = await collectRuns({
+        preset: "mobile",
+        runs: 3,
+        runOnce,
+        live: true,
+        sleep: async (ms: number) => {
+          sleeps.push(ms);
+        },
+        log,
+      });
+      expect(best).toBe(clean);
+      expect(calls).toEqual([1, 2]);
+      expect(sleeps).toEqual([10_000]);
+      expect(warnings).toEqual([
+        expect.stringMatching(/^mobile attempt 1\/5: CSP violation .*retrying: Refused to execute/),
+      ]);
+      expect(evaluateReport(best, "mobile")).toEqual({ errors: [], warnings: [] });
+    });
+
+    it("fails the gate when the CSP violation persists to the last attempt", async () => {
+      const { log } = quiet();
+      const slowClean = passingReport();
+      slowClean.categories.performance.score = 0.9;
+      const persistent = staleCspReport();
+      const { calls, runOnce } = runner([
+        slowClean,
+        staleCspReport(),
+        staleCspReport(),
+        staleCspReport(),
+        persistent,
+      ]);
+      const best = await collectRuns({
+        preset: "mobile",
+        runs: 3,
+        runOnce,
+        live: true,
+        sleep: async () => {},
+        log,
+      });
+      // Even with a clean run in hand, a violation on the final attempt is what gets judged.
+      expect(best).toBe(persistent);
+      expect(calls).toEqual([1, 2, 3, 4, 5]);
+      const { errors } = evaluateReport(best, "mobile", { perfWarnOnly: true });
+      expect(errors).toEqual(
+        expect.arrayContaining([
+          "mobile: best-practices 96 < 100",
+          'mobile: agentic audit "webmcp-schema-validity" did not apply',
+          expect.stringMatching(/^mobile: CSP violation:/),
+        ]),
+      );
+    });
+
+    it("never retries a CSP violation on the local build: that is a real bug", async () => {
+      const { warnings, log } = quiet();
+      const broken = staleCspReport();
+      const { calls, runOnce } = runner([broken, passingReport()]);
+      const best = await collectRuns({ preset: "desktop", runs: 3, runOnce, log });
+      expect(best).toBe(broken);
+      expect(calls).toEqual([1]);
+      expect(warnings).toEqual([]);
+      expect(evaluateReport(best, "desktop").errors.length).toBeGreaterThan(0);
+    });
   });
 
   it("quotes --host-resolver-rules so Lighthouse parseChromeFlags preserves full MAP rules", () => {
