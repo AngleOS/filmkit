@@ -197,6 +197,15 @@ describe("the one page", () => {
     }
   }, 20_000);
 
+  it("links Angle's site from the footer with a plain link a crawler follows (website#134)", () => {
+    render(<Home />);
+    const link = screen.getByRole("link", { name: "Angle" });
+    expect(link.tagName).toBe("A");
+    expect(link).toHaveAttribute("href", "https://anglehq.net/");
+    expect(link).not.toHaveAttribute("rel");
+    expect(link.parentElement).toHaveTextContent("Made by Angle: private AI on open models.");
+  });
+
   it("has no axe violations (contrast is Lighthouse's job: jsdom has no layout)", async () => {
     const { container } = render(<Home />);
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
