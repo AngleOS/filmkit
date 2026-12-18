@@ -1,7 +1,10 @@
 <template>
   <!-- A bar chart drawn to scale: vertical bars over their labels, or horizontal bars under theirs. Each value rolls up
        as its bar grows; one bar can take the accent, and a dashed reference line (a cap, a target, last year) is
-       drawn first, so the bars rise to meet it. Sits in AL.chart, under a title placed at the top. -->
+       drawn first, so the bars rise to meet it. Sits in AL.chart, under a title placed at the top. `data` can be a CSV or
+       JSON file in the studio instead, read whenever filmkit opens the film: "@data/revenue.csv" is data/revenue.csv
+       from the folder with filmkit.json, a bar a row, labelled by its first column and drawn to its second. Name other
+       columns with `dataLabel` and `dataValue`, by their header. -->
   <style>
     #root { position: absolute; inset: 0; overflow: hidden; }
     #ba-box, #ba-bars { position: absolute; }

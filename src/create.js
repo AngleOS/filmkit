@@ -150,7 +150,7 @@ export function newFilm(studio, film, template) {
 export function templateFilm(studio, film, template) {
   const dir = join(TEMPLATES, template);
   const html = fill(readFileSync(join(dir, "index.html"), "utf8"), { name: studio.name, film }, inAttribute);
-  return { name: film, dir, html, root: rootTag(html).attrs };
+  return { name: film, dir, html, root: rootTag(html).attrs, data: [] };
 }
 
 /**

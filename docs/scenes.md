@@ -15,7 +15,7 @@ variable it leaves out keeps its default:
 [`bars`](#bars) · [`captions`](#captions) · [`cards`](#cards) · [`chat`](#chat) · [`code`](#code) · [`composer`](#composer) · [`counter`](#counter) · [`endcard`](#endcard) · [`grid`](#grid) · [`lower-third`](#lower-third) · [`mark`](#mark) · [`mesh`](#mesh) · [`meter`](#meter) · [`motif`](#motif) · [`stat`](#stat) · [`terminal`](#terminal) · [`timeline`](#timeline) · [`title`](#title) · [`ui`](#ui)
 
 ## bars
-A bar chart drawn to scale: vertical bars over their labels, or horizontal bars under theirs. Each value rolls up as its bar grows; one bar can take the accent, and a dashed reference line (a cap, a target, last year) is drawn first, so the bars rise to meet it. Sits in AL.chart, under a title placed at the top.
+A bar chart drawn to scale: vertical bars over their labels, or horizontal bars under theirs. Each value rolls up as its bar grows; one bar can take the accent, and a dashed reference line (a cap, a target, last year) is drawn first, so the bars rise to meet it. Sits in AL.chart, under a title placed at the top. `data` can be a CSV or JSON file in the studio instead, read whenever filmkit opens the film: "@data/revenue.csv" is data/revenue.csv from the folder with filmkit.json, a bar a row, labelled by its first column and drawn to its second. Name other columns with `dataLabel` and `dataValue`, by their header.
 
 - `data` (string): Bars, one "label: value" a line
 
@@ -112,7 +112,7 @@ A chat composer: a prompt typed at reading speed (15 chars/s), then the cursor c
   - one of `ink` (Ink), `accent-dark` (Accent, dark), `paper` (Paper), `none` (None (overlay))
 
 ## counter
-One big number rolling to its value, in the accent: a line that says what it counts over it, a unit beside it ("billion", "homes") and a line under it. Sits in AL.chart, under a title placed at the top, or alone.
+One big number rolling to its value, in the accent: a line that says what it counts over it, a unit beside it ("billion", "homes") and a line under it. Sits in AL.chart, under a title placed at the top, or alone. `value` can be a CSV or JSON file in the studio instead, read whenever filmkit opens the film: "@data/kpis.csv" takes the second column (or the only one) of the first row. `dataRow` picks the row by its label, in the first column, and `dataLabel` and `dataValue` name other columns, by their header.
 
 - `value` (number, default `1280`): The number it rolls to
 - `from` (number, default `0`): The number it starts from

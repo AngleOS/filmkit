@@ -43,6 +43,10 @@ piece. The brand comes from the studio's theme (`filmkit.json`); never hard-code
   the top-right one; give it 4.5 s at least, so the pulse lands before the cut. A meter fills from `from`, so a level
   can fall as well as rise.
 - **Values are drawn to scale** from zero; a reference line (a cap, a goal) is drawn before the bars rise to it.
+- **Figures from a spreadsheet stay in its file.** Point `bars`' `data` or `counter`'s `value` at a CSV or JSON file in
+  the studio (`"data": "@data/revenue.csv"`, with `dataLabel`, `dataValue` and `dataRow` to pick columns and the
+  row) rather than copying the numbers into the film, so the film changes when the sheet does. The file is the
+  chart's source in `CLAIMS.md`. `npx filmkit explain data_format` gives the shapes a file can take.
 
 ## Motion
 - **Arrivals:** `expo.out` over 0.5–0.7 s. Exits mirror them, faster.
