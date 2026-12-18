@@ -1,31 +1,81 @@
 name: release
 
-# A `v*` tag publishes that version to npm by trusted publishing: npm takes this workflow's OIDC token instead of a
-# stored one (npm no longer lets a token skip 2FA) and attaches provenance itself. The package's trusted publisher on
-# npmjs.com names AngleOS/filmkit and release.yml; the first version (0.1.0) was published by hand, since npm only
-# trusts a workflow for a package that already exists.
+# release-please keeps one release PR open from the Conventional Commit squash titles on master
+# (release-please-config.json, .release-please-manifest.json): it bumps package.json and writes CHANGELOG.md. Merging
+# that PR tags v<version>, makes the GitHub Release, and `publish` below puts that version on npm. Nothing else
+# publishes. Commits that touch only site/, kb/ or .github/ stay out of the changelog: none of them ships in the package.
+#
+# Both jobs are in this one file because npm's trusted publisher for filmkit names AngleOS/filmkit and release.yml:
+# `npm publish` in any other workflow is refused. npm takes the publish job's OIDC token in place of a stored one (npm
+# no longer lets a token skip 2FA) and attaches provenance itself. The first version (0.1.0) was published by hand,
+# since npm only trusts a workflow for a package that already exists.
+#
+# release-please runs on an angle-agents App token, not GITHUB_TOKEN: a PR opened with GITHUB_TOKEN starts no workflow,
+# so the release PR would never get the ci-ok check the ruleset requires. The App's key, ANGLE_AGENTS_APP_KEY, is a
+# secret of the `release` environment, which only master may use. `publish` runs on release-please's output rather
+# than on the tag's push, so it needs no second trigger; if it fails, re-run its job: the tag and release stay.
 on:
   push:
-    tags: ['v*']
+    branches: [master]
+    paths-ignore: ['kb/**']
+  workflow_dispatch:
+
+# One run at a time, never cancelled: a merged release PR always finishes its tag and its publish.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  id-token: write # trusted publishing: npm takes this run's OIDC token in place of a stored one
 
 jobs:
+  release-please:
+    if: github.ref == 'refs/heads/master'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23liQ5HhPFVVR3DP5q # angle-agents (public)
+          private-key: ${{ secrets.ANGLE_AGENTS_APP_KEY }}
+          owner: AngleOS
+          repositories: filmkit
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: release PR, or the tag and GitHub Release once it lands
+        id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ steps.app.outputs.token }}
+
   publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     # npm accepts provenance only from a cloud-hosted runner, so this job stays GitHub-hosted whatever ci.yml runs on.
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # trusted publishing: npm takes this run's OIDC token in place of a stored one
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
       - name: the tag is package.json's version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           version=$(node -p 'require("./package.json").version')
           [ "$TAG" = "v$version" ] || { echo "::error::tag $TAG, but package.json's version is $version"; exit 1; }
