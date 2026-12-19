@@ -1,6 +1,7 @@
 import type { AgentConfig, LlmsFullSection } from "@angleos/ui/agent";
 import { ARD_PATH, LLMS_FULL_TXT_PATH } from "@angleos/ui/agent";
 import {
+  ANGLE_URL,
   agentApps,
   agentPrompt,
   examples,
@@ -15,7 +16,7 @@ import {
 export const SITE_NAME = "Angle Filmkit";
 
 export const SITE_DESCRIPTION =
-  "Your AI agent makes the film. Write a brief; Angle Filmkit builds it, checks its own frames and renders 16:9, 1:1, 4:5 and 9:16 with sound and captions.";
+  "Write a brief; your AI agent builds the film in HTML with Angle Filmkit, looks at its own frames and renders 16:9, 1:1, 4:5 and 9:16 with sound and captions.";
 
 export const WEBMCP_DATA_PATH = "/webmcp.json";
 
@@ -28,6 +29,30 @@ export const WEBMCP_TOOL_NAMES = [
 ] as const;
 
 const abs = (path: string) => new URL(path, SITE_URL).href;
+
+/**
+ * Angle under the @id that AngleOS/website#137 gives the hub's Organization, so search engines merge the two
+ * instead of reading another "Angle". The name and url stay inline for readers that don't follow @id.
+ */
+export const ANGLE_ORGANIZATION = {
+  "@type": "Organization",
+  "@id": `${ANGLE_URL}#organization`,
+  name: "Angle",
+  url: ANGLE_URL,
+};
+
+/** Schema.org WebSite JSON-LD: where Google reads the site name it shows in results. */
+export function webSiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    // The npm package and CLI name, which is what people type.
+    alternateName: "Filmkit",
+    url: SITE_URL,
+    publisher: ANGLE_ORGANIZATION,
+  };
+}
 
 /** Schema.org SoftwareApplication JSON-LD for the page and the ARD manifest. */
 export function softwareApplicationJsonLd() {
@@ -47,26 +72,7 @@ export function softwareApplicationJsonLd() {
       price: 0,
       priceCurrency: "USD",
     },
-    author: {
-      "@type": "Organization",
-      name: "Angle",
-      url: "https://anglehq.net/",
-    },
-  };
-}
-
-/**
- * The page's JSON-LD: a WebSite node, whose name and alternateName Google shows as the site name in results, and the
- * SoftwareApplication.
- */
-export function pageJsonLd() {
-  const { "@context": context, ...app } = softwareApplicationJsonLd();
-  return {
-    "@context": context,
-    "@graph": [
-      { "@type": "WebSite", name: SITE_NAME, alternateName: "Filmkit", url: SITE_URL },
-      app,
-    ],
+    author: ANGLE_ORGANIZATION,
   };
 }
 
