@@ -5,6 +5,8 @@ import type { InstallPath } from "@/components/install-tabs";
 export const SITE_URL = "https://filmkit.anglehq.net/";
 export const REPO_URL = "https://github.com/AngleOS/filmkit";
 export const ANGLE_URL = "https://anglehq.net/";
+/** The sitemap's lastmod: move it when the page's copy changes, not on every deploy, or crawlers learn to ignore it. */
+export const CONTENT_UPDATED = "2026-12-18";
 export const asset = (path: string) => `${process.env.SITE_BASE_PATH ?? ""}${path}`;
 
 export const examples = [
