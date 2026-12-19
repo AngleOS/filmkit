@@ -1,3 +1,4 @@
+import { validateJsonLd } from "@angleos/seo";
 import {
   ARD_PATH,
   agentFiles,
@@ -41,12 +42,23 @@ describe("agent files (@angleos/ui/agent)", () => {
     const check = checkArdManifest(ard.body);
     expect(check.errors).toEqual([]);
     expect(check.warnings).toEqual([]);
-    const parsed = JSON.parse(ard.body) as { entries: Array<{ identifier: string }> };
+    const parsed = JSON.parse(ard.body) as {
+      entries: Array<{ identifier: string; data?: Record<string, unknown> }>;
+    };
     expect(parsed.entries.map((e) => e.identifier)).toEqual([
       "urn:air:filmkit.anglehq.net:software:application",
       "urn:air:filmkit.anglehq.net:mcp:server",
       "urn:air:filmkit.anglehq.net:skill:filmkit",
     ]);
+
+    // The software entry is read without the page, so its JSON-LD carries its own @context and Angle whole.
+    const software = parsed.entries[0]?.data;
+    expect(software).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      author: { "@id": "https://anglehq.net/#organization", name: "Angle" },
+    });
+    expect(validateJsonLd(software).errors).toEqual([]);
   });
 
   it("exposes webmcp.json data for every read-only WebMCP tool", () => {

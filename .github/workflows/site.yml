@@ -1,6 +1,7 @@
 name: site
 
-# The marketing one-pager (site/): lint, types, tests with axe, UI coverage, static export + agent files + _headers,
+# The marketing one-pager (site/): lint, types, tests with axe, UI coverage, static export + agent files + _headers
+# (the build fails on JSON-LD Google can't use; @angleos/seo builds it, the sitemap and robots.txt; filmkit#268),
 # slop-lint on the built HTML and llms*.txt, and Lighthouse 13.8 (mobile + desktop: performance, a11y, best practices,
 # SEO, Agentic Browsing, cache/render-blocking/legacy-JS/image-delivery insights, and explicit WebMCP tool checks).
 # On master it deploys to Cloudflare Workers static assets (D-20261212-203-delegated): first filmkit-site-staging on

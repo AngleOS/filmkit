@@ -15,6 +15,7 @@ import http from "node:http";
 import https from "node:https";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { validateJsonLd } from "@angleos/seo";
 import { cspHash, inlineScripts } from "./headers.mjs";
 import { applyHeaderRules, DEFAULT_CACHE_CONTROL, parseHeaders } from "./serve.mjs";
 
@@ -27,6 +28,34 @@ export const AGENT_FILES = {
   "/.well-known/ard.json": "application/json",
   "/webmcp.json": "application/json",
 };
+
+/** The crawl files the build writes from src/lib/seo.ts; AngleOS/seo's IndexNow step reads the sitemap too. */
+export const CRAWL_FILES = {
+  "/sitemap.xml": "application/xml",
+  "/robots.txt": "text/plain",
+};
+
+/**
+ * What Google can't use in `html`'s JSON-LD, by validateJsonLd()'s errors: one line per problem, none when it's sound.
+ * A page without JSON-LD is a problem too, since the home page's carries the site name Google shows.
+ */
+export function jsonLdProblems(html) {
+  const blocks = [
+    ...html.matchAll(
+      /<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
+    ),
+  ].map((m) => m[1]);
+  if (blocks.length === 0) return ["has no JSON-LD"];
+  return blocks.flatMap((text, i) => {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      return [`JSON-LD block ${i + 1} isn't JSON: ${error.message}`];
+    }
+    return validateJsonLd(data).errors.map((e) => `JSON-LD ${e.path} ${e.message}`);
+  });
+}
 
 /**
  * The IndexNow key files in `outDir`'s root: `<key>.txt` holding exactly its own name. IndexNow fetches one to prove
@@ -283,7 +312,9 @@ export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
   const builtHtml = await readFile(join(outDir, "index.html"), "utf8");
   const home = await get("/");
   if (home.status !== 200) failures.push(`/ answered ${home.status}, not 200`);
-  if ((await home.text()) !== builtHtml) {
+  const homeHtml = await home.text();
+  for (const problem of jsonLdProblems(homeHtml)) failures.push(`/ ${problem}`);
+  if (homeHtml !== builtHtml) {
     failures.push(
       "/ differs from the built index.html: something rewrites the page on the way out",
     );
@@ -312,6 +343,7 @@ export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
 
   const files = {
     ...AGENT_FILES,
+    ...CRAWL_FILES,
     ...Object.fromEntries((await indexNowKeyFiles(outDir)).map((path) => [path, "text/plain"])),
   };
   for (const [path, type] of Object.entries(files)) {
