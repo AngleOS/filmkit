@@ -1,7 +1,7 @@
 ---
 name: ci-runners
 description: Where filmkit's CI jobs can run and why — GitHub-hosted only (public repo), x64 for Chrome for Testing
-verified: 2026-12-14
+verified: 2026-12-18
 source: "AngleOS/filmkit#162, AngleOS/filmkit#164, AngleOS/filmkit#216; .github/workflows/ci.yml, site.yml, release.yml, react-doctor.yml, lighthouse.yml"
 metadata:
   type: project
@@ -15,6 +15,11 @@ Hosted minutes are free for a public repo.
 
 - **`films` needs Linux x64.** HyperFrames renders with Chrome for Testing, which it downloads, and Chrome for Testing
   has no Linux ARM64 build: not `ubuntu-24.04-arm`.
+- **The SEO gate runs here on GitHub-hosted runners too.** AngleOS/seo's action refuses a hosted runner only for a
+  private repo, but a public repo can't `uses:` an action from a private one, so `site.yml` checks AngleOS/seo out with
+  `SEO_DEPLOY_KEY`, a read-only deploy key on that repo, and runs it as `./.seo`; without the key it's skipped with a
+  notice (filmkit#259). Never the angle-agents App key there: it mints write tokens org-wide and stays in master-only
+  environments. The checkout's `ref:` is a commit SHA that Dependabot doesn't bump.
 - **`release.yml` must stay GitHub-hosted anyway.** npm accepts provenance (and trusted publishing) only from a
   cloud-hosted runner (D-20261112-13-delegated).
 
