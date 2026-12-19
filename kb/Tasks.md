@@ -6,10 +6,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 - [ci: run the AngleOS/seo SEO gate on PRs and master](https://github.com/AngleOS/filmkit/issues/259) `filmkit#259` · Medium
 
-## Todo
-
-- [Add WebSite JSON-LD, reference Angle by @id, set the sitemap lastmod and shorten the meta description](https://github.com/AngleOS/filmkit/issues/258) `filmkit#258` · Low
-
 ## Done
 
 - [install: one-line installers and the agent setup prompt](https://github.com/AngleOS/filmkit/pull/18) `filmkit#18`
