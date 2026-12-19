@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@angleos/brand": "^1.23.1",
+    "@angleos/seo": "^0.2.0",
     "@angleos/ui": "^0.39.1",
     "geist": "^1.10.0",
     "lucide-react": "^1.91.0",

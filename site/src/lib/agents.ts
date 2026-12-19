@@ -1,3 +1,4 @@
+import { jsonLd, organization, ref, softwareApplication, website } from "@angleos/seo";
 import type { AgentConfig, LlmsFullSection } from "@angleos/ui/agent";
 import { ARD_PATH, LLMS_FULL_TXT_PATH } from "@angleos/ui/agent";
 import {
@@ -31,49 +32,57 @@ export const WEBMCP_TOOL_NAMES = [
 const abs = (path: string) => new URL(path, SITE_URL).href;
 
 /**
- * Angle under the @id that AngleOS/website#137 gives the hub's Organization, so search engines merge the two
- * instead of reading another "Angle". The name and url stay inline for readers that don't follow @id.
+ * Angle under the @id that AngleOS/website#137 gives the hub's Organization (organization()'s default
+ * `<url>#organization`), so search engines merge the two instead of reading another "Angle". The logo, description
+ * and sameAs repeat the hub's, for readers that don't follow @id.
  */
-export const ANGLE_ORGANIZATION = {
-  "@type": "Organization",
-  "@id": `${ANGLE_URL}#organization`,
-  name: "Angle",
-  url: ANGLE_URL,
-};
+export function angleOrganization() {
+  return organization({
+    name: "Angle",
+    url: ANGLE_URL,
+    logo: `${ANGLE_URL}icon-512.png`,
+    description:
+      "Angle is an Oklahoma software engineering firm that builds customer-facing platforms, automation and compliance systems, and custom business software.",
+    sameAs: ["https://github.com/AngleOS"],
+  });
+}
 
 /** Schema.org WebSite JSON-LD: where Google reads the site name it shows in results. */
 export function webSiteJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
+  return website({
     name: SITE_NAME,
     // The npm package and CLI name, which is what people type.
     alternateName: "Filmkit",
     url: SITE_URL,
-    publisher: ANGLE_ORGANIZATION,
-  };
+    publisher: angleOrganization(),
+  });
 }
 
-/** Schema.org SoftwareApplication JSON-LD for the page and the ARD manifest. */
+/**
+ * Schema.org SoftwareApplication JSON-LD for the page and the ARD manifest. The author is Angle whole, since the ARD
+ * entry carries this node on its own. No aggregateRating until there are real reviews.
+ */
 export function softwareApplicationJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
+  return softwareApplication({
     name: SITE_NAME,
     url: SITE_URL,
     description: SITE_DESCRIPTION,
     applicationCategory: "MultimediaApplication",
     operatingSystem: "macOS, Linux, Windows",
-    softwareRequirements: "Node.js 20.12+ and ffmpeg",
-    codeRepository: REPO_URL,
-    license: `${REPO_URL}/blob/master/LICENSE`,
-    offers: {
-      "@type": "Offer",
-      price: 0,
-      priceCurrency: "USD",
+    offers: { price: 0, priceCurrency: "USD" },
+    author: angleOrganization(),
+    extra: {
+      softwareRequirements: "Node.js 20.12+ and ffmpeg",
+      codeRepository: REPO_URL,
+      license: `${REPO_URL}/blob/master/LICENSE`,
     },
-    author: ANGLE_ORGANIZATION,
-  };
+  });
+}
+
+/** The home page's JSON-LD: Angle, the site and the app in one @graph, where the app points at Angle's node. */
+export function siteJsonLd() {
+  const angle = angleOrganization();
+  return jsonLd(angle, webSiteJsonLd(), { ...softwareApplicationJsonLd(), author: ref(angle) });
 }
 
 /**
@@ -251,7 +260,7 @@ export function agentConfig(): AgentConfig {
           displayName: SITE_NAME,
           type: "application/ld+json",
           description: SITE_DESCRIPTION,
-          data: softwareApplicationJsonLd(),
+          data: jsonLd(softwareApplicationJsonLd()),
           representativeQueries: [
             "How do AI agents make brand videos from HTML?",
             "Angle Filmkit CLI for 16:9, 1:1, 4:5 and 9:16 videos",

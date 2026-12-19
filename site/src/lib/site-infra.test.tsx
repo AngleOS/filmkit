@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { jsonLdScript, softwareApplication, validateJsonLd } from "@angleos/seo";
 import { parseChromeFlags } from "lighthouse/cli/run.js";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -30,6 +31,7 @@ import {
   check,
   clearLegacyCname,
   indexNowKeyFiles,
+  jsonLdProblems,
   waitUntilLive,
 } from "../../scripts/live-checks.mjs";
 import trimUiSources, {
@@ -43,6 +45,8 @@ import {
   parseHeaders,
   serve,
 } from "../../scripts/serve.mjs";
+import { siteJsonLd } from "./agents";
+import { robotsTxt, sitemapXml } from "./seo";
 
 const tempDirs: string[] = [];
 const INDEXNOW_KEY = "test-indexnow-key";
@@ -53,14 +57,17 @@ afterEach(async () => {
   }
 });
 
-/** Writes a minimal built site (index.html with a hashed inline script, agent files, _headers) to a temp dir. */
+/**
+ * Writes a minimal built site (index.html with a hashed inline script and the site's JSON-LD, agent and crawl files,
+ * _headers) to a temp dir.
+ */
 async function writeBuiltSite(scriptBody = "self.__next_f.push([1])") {
   const dir = await mkdtemp(join(tmpdir(), "filmkit-site-"));
   tempDirs.push(dir);
   await mkdir(join(dir, "_next/static/chunks"), { recursive: true });
   await mkdir(join(dir, ".well-known"), { recursive: true });
   // Include an unquoted CSS url(/_next/static/...) before <script src=...> so live-checks proves it reads href/src.
-  const html = `<!doctype html><html><head><style>@font-face{src:url(/_next/static/media/fake.woff2)}</style><script src="/_next/static/chunks/a.js"></script><script>${scriptBody}</script></head><body>ok</body></html>`;
+  const html = `<!doctype html><html><head><style>@font-face{src:url(/_next/static/media/fake.woff2)}</style><script src="/_next/static/chunks/a.js"></script><script>${scriptBody}</script>${jsonLdScript(siteJsonLd())}</head><body>ok</body></html>`;
   await writeFile(join(dir, "index.html"), html);
   await writeFile(join(dir, "404.html"), "<!doctype html><html><body>404</body></html>");
   await writeFile(join(dir, "_next/static/chunks/a.js"), "console.log(1);");
@@ -68,6 +75,8 @@ async function writeBuiltSite(scriptBody = "self.__next_f.push([1])") {
   await writeFile(join(dir, "llms-full.txt"), "# Angle Filmkit full\n");
   await writeFile(join(dir, ".well-known/ard.json"), '{"entries":[]}\n');
   await writeFile(join(dir, "webmcp.json"), "{}\n");
+  await writeFile(join(dir, "sitemap.xml"), sitemapXml());
+  await writeFile(join(dir, "robots.txt"), robotsTxt());
   await writeFile(join(dir, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
   await writeFile(join(dir, "_headers"), headersFile({ scripts: [cspHash(scriptBody)] }));
   return dir;
@@ -250,6 +259,71 @@ describe("_headers, flight coalescing and serve.mjs", () => {
       };
       const afterTamper = await check({ outDir: dir, origin: url, fetchImpl: tamperedFetch });
       expect(afterTamper.some((f) => f.includes("differs from the built index.html"))).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("validates the built page's JSON-LD and fails live-checks when the served page loses it", async () => {
+    const dir = await writeBuiltSite();
+    const built = await readFile(join(dir, "index.html"), "utf8");
+    const [, script] = built.match(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? [];
+    expect(validateJsonLd(JSON.parse(script ?? "")).errors).toEqual([]);
+    expect(jsonLdProblems(built)).toEqual([]);
+
+    const { server, url } = await serve(dir, 0);
+    try {
+      const stripped: typeof fetch = async (input, init) => {
+        const res = await fetch(input, init);
+        if (String(input) !== `${url}/`) return res;
+        const html = (await res.text()).replace(
+          /<script type="application\/ld\+json">.*?<\/script>/,
+          "",
+        );
+        return new Response(html, { status: res.status, headers: res.headers });
+      };
+      const failures = await check({ outDir: dir, origin: url, fetchImpl: stripped });
+      expect(failures).toContain("/ has no JSON-LD");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("names every JSON-LD problem Google can't use, and none for warnings alone", () => {
+    const page = (...scripts: string[]) => `<html><head>${scripts.join("")}</head></html>`;
+    // A free app with no reviews is only a warning.
+    const app = softwareApplication({ name: "Angle Filmkit", offers: { price: 0 } });
+    expect(jsonLdProblems(page(jsonLdScript(app)))).toEqual([]);
+    expect(jsonLdProblems(page())).toEqual(["has no JSON-LD"]);
+    expect(jsonLdProblems(page('<script type="application/ld+json">{"@type":</script>'))).toEqual([
+      expect.stringMatching(/^JSON-LD block 1 isn't JSON: /),
+    ]);
+    const broken = { "@context": "https://schema.org", "@type": "WebSite", url: "/" };
+    expect(jsonLdProblems(page(jsonLdScript(broken)))).toEqual([
+      expect.stringMatching(/^JSON-LD WebSite\.name is required/),
+      'JSON-LD WebSite.url must be an absolute URL, got "/"',
+    ]);
+  });
+
+  it("serves the built sitemap.xml and robots.txt as XML and plain text, or fails live-checks", async () => {
+    const dir = await writeBuiltSite();
+    const { server, url } = await serve(dir, 0);
+    try {
+      const robots = await fetch(`${url}/robots.txt`);
+      expect(await robots.text()).toContain("Sitemap: https://filmkit.anglehq.net/sitemap.xml");
+
+      const stale: typeof fetch = async (input, init) => {
+        const res = await fetch(input, init);
+        if (String(input) !== `${url}/sitemap.xml`) return res;
+        return new Response("<urlset/>", { status: 200, headers: { "Content-Type": "text/html" } });
+      };
+      const failures = await check({ outDir: dir, origin: url, fetchImpl: stale });
+      expect(failures).toEqual(
+        expect.arrayContaining([
+          "/sitemap.xml differs from the built file",
+          '/sitemap.xml Content-Type: "text/html", want "application/xml..."',
+        ]),
+      );
     } finally {
       server.close();
     }
