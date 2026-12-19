@@ -95,7 +95,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: AngleOS/seo
-          ref: 9d80c3356ab318df81fc10c32976e4c117a9d686   # Dependabot doesn't bump a checkout ref: move it by hand
+          ref: aabdb3930cd8b2216d0e32c2447b9b104c101b2e   # Dependabot doesn't bump a checkout ref: move it by hand
           ssh-key: ${{ secrets.SEO_DEPLOY_KEY }}
           path: .seo
           persist-credentials: false
