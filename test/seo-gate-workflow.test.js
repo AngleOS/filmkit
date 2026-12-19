@@ -1,6 +1,6 @@
-// site.yml runs AngleOS/seo's SEO gate on the built site (filmkit#259). AngleOS/seo is private and filmkit public, so the
-// check job checks the action out with a read-only App token and runs it locally, on a GitHub-hosted runner, and skips
-// it with a notice where the key isn't (fork and Dependabot PRs). Read by indentation, as lint-workflows.js does.
+// site.yml runs AngleOS/seo's SEO gate on the built site (filmkit#259). AngleOS/seo is private and filmkit public, so
+// the check job checks the action out with a read-only deploy key and runs it locally, on a GitHub-hosted runner, and
+// skips it with a notice where the key isn't (fork and Dependabot PRs). Read by indentation, as lint-workflows.js does.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -50,19 +50,18 @@ test("the gate runs from a pinned AngleOS/seo checkout on site/out, after the bu
   assert.match(checkout, /persist-credentials: false/);
 });
 
-test("the token reads AngleOS/seo only, and the gate is skipped with a notice without the App key", () => {
+test("only a read-only deploy key reaches AngleOS/seo, and the gate is skipped with a notice without it", () => {
   const job = checkJob();
-  assert.match(job, /SEO_KEY_SET: \$\{\{ secrets\.ANGLE_AGENTS_APP_KEY != '' \}\}/);
-  const token = step(job, /id: seo-token/);
-  assert.match(token, /if: \$\{\{ env\.SEO_KEY_SET == 'true' \}\}/);
-  assert.match(token, /repositories: seo\n/);
-  assert.match(token, /permission-contents: read\n/);
-  assert.doesNotMatch(token, /permission-(?!contents)/);
-  for (const head of [/repository: AngleOS\/seo/, /name: SEO gate\n/]) {
-    assert.match(step(job, head), /if: \$\{\{ steps\.seo-token\.outcome == 'success' \}\}/);
-  }
+  assert.match(job, /SEO_KEY_SET: \$\{\{ secrets\.SEO_DEPLOY_KEY != '' \}\}/);
+  const checkout = step(job, /repository: AngleOS\/seo/);
+  assert.match(checkout, /id: seo-checkout\n/);
+  assert.match(checkout, /if: \$\{\{ env\.SEO_KEY_SET == 'true' \}\}/);
+  assert.match(checkout, /ssh-key: \$\{\{ secrets\.SEO_DEPLOY_KEY \}\}/);
+  assert.match(step(job, /name: SEO gate\n/), /if: \$\{\{ steps\.seo-checkout\.outcome == 'success' \}\}/);
   const skipped = step(job, /name: SEO gate skipped/);
   assert.match(skipped, /if: \$\{\{ env\.SEO_KEY_SET != 'true' \}\}/);
   assert.match(skipped, /::notice title=SEO gate::/);
-  assert.equal(SITE.match(/ANGLE_AGENTS_APP_KEY \}\}/g)?.length, 1, "the key itself reaches the token step only");
+  assert.equal(SITE.match(/SEO_DEPLOY_KEY \}\}/g)?.length, 1, "the key itself reaches the checkout only");
+  // The angle-agents App key mints write tokens for every org repo: master-only environments, never a PR job.
+  assert.doesNotMatch(job, /ANGLE_AGENTS_APP_KEY|create-github-app-token/);
 });

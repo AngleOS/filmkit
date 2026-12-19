@@ -17,8 +17,9 @@ Hosted minutes are free for a public repo.
   has no Linux ARM64 build: not `ubuntu-24.04-arm`.
 - **The SEO gate runs here on GitHub-hosted runners too.** AngleOS/seo's action refuses a hosted runner only for a
   private repo, but a public repo can't `uses:` an action from a private one, so `site.yml` checks AngleOS/seo out with
-  a read-only angle-agents App token (`ANGLE_AGENTS_APP_KEY`) and runs it as `./.seo`; without the key it's skipped
-  with a notice (filmkit#259). Its `ref:` is a commit SHA that Dependabot doesn't bump.
+  `SEO_DEPLOY_KEY`, a read-only deploy key on that repo, and runs it as `./.seo`; without the key it's skipped with a
+  notice (filmkit#259). Never the angle-agents App key there: it mints write tokens org-wide and stays in master-only
+  environments. The checkout's `ref:` is a commit SHA that Dependabot doesn't bump.
 - **`release.yml` must stay GitHub-hosted anyway.** npm accepts provenance (and trusted publishing) only from a
   cloud-hosted runner (D-20261112-13-delegated).
 
