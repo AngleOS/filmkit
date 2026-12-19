@@ -12,9 +12,9 @@ name: site
 # only: the repo is public (filmkit#162). The Angle brand files the site imports (src/app/icon.svg,
 # src/app/angle-palette.css, src/lib/angle-brand.ts) are gitignored and generated from @angleos/brand by the root's
 # `npm ci` prepare script.
-# After the build, AngleOS/seo's SEO gate checks out/ (filmkit#259), including the IndexNow key file
-# site/public/<key>.txt; after production passes its live checks, the same action submits changed sitemap URLs to
-# IndexNow (filmkit#263).
+# The seo job runs AngleOS/seo's SEO gate on check's out/ (filmkit#259), including the IndexNow key file
+# site/public/<key>.txt, in its own job so its deploy key never meets the PR's code (AngleOS/projects#1762); after
+# production passes its live checks, the same action submits changed sitemap URLs to IndexNow (filmkit#263).
 on:
   pull_request:
     paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'scripts/ui-coverage-comment.js', 'package-lock.json', '.npmrc']
@@ -39,8 +39,7 @@ jobs:
         working-directory: site
     outputs:
       ui-coverage: ${{ steps.ui-coverage.outputs.comment }}
-    env:
-      SEO_KEY_SET: ${{ secrets.SEO_DEPLOY_KEY != '' }}   # the key itself goes only to the AngleOS/seo checkout
+      site-out: ${{ steps.site-out.outputs.key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,11 +84,36 @@ jobs:
       - name: slop-lint (built pages and llms.txt)
         run: |
           { find out -name '*.html' -not -path 'out/_next/*' -print0; printf 'out/llms.txt\0out/llms-full.txt\0'; } | xargs -0 python3 ../.github/scripts/slop-lint.py
-      # AngleOS/seo's SEO gate on the built site (filmkit#259): fails a PR on SEO regressions against master's report,
-      # which each push to master caches. A public repo's workflow can't `uses:` an action in a private repo, so it's
-      # checked out with SEO_DEPLOY_KEY, a read-only deploy key on AngleOS/seo (not the angle-agents App key, which
-      # mints write tokens org-wide), and run as a local action; the action allows a GitHub-hosted runner for a public
-      # repo. Fork and Dependabot PRs get no secrets, so it's skipped with a notice.
+      # The built site for the seo job's SEO gate, through the actions cache (keyed on the run), not an artifact: a
+      # handoff artifact fails once the org's artifact storage is spent (AngleOS/projects#1647).
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: filmkit-site-out-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site/out
+      - id: site-out
+        run: echo "key=filmkit-site-out-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Lighthouse (mobile + desktop, insights, and agent readiness)
+        env:
+          LH_PERF_WARN_ONLY: "1"   # a hosted runner's CPU varies run to run: performance recorded, not asserted
+        run: pnpm lighthouse
+
+  # AngleOS/seo's SEO gate on the check job's build (filmkit#259): fails a PR on SEO regressions against master's
+  # report, which each push to master caches. A public repo's workflow can't `uses:` an action in a private repo, so
+  # it's checked out with SEO_DEPLOY_KEY, a read-only deploy key on AngleOS/seo (not the angle-agents App key, which
+  # mints write tokens org-wide), and run as a local action; the action allows a GitHub-hosted runner for a public
+  # repo. Its own job, so the key never sits in a job that runs the PR's code: a step there (pnpm's packages, the
+  # build) could put a `git` on PATH that the checkout then runs with the key (AngleOS/projects#1762). Fork and
+  # Dependabot PRs get no secrets, so it's skipped with a notice. Runs when the build was cached, even if Lighthouse
+  # then failed the check job. Master's deploy waits for it.
+  # noqa: pr_secrets the key only checks out AngleOS/seo, in a job that runs none of the PR's code
+  seo:
+    needs: [check]
+    if: ${{ !cancelled() && needs.check.outputs.site-out != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SEO_KEY_SET: ${{ secrets.SEO_DEPLOY_KEY != '' }}   # the key itself goes only to the AngleOS/seo checkout
+    steps:
       - name: SEO gate skipped
         if: ${{ env.SEO_KEY_SET != 'true' }}
         run: echo "::notice title=SEO gate::skipped, no SEO_DEPLOY_KEY (a fork or Dependabot PR)"
@@ -102,6 +126,12 @@ jobs:
           ssh-key: ${{ secrets.SEO_DEPLOY_KEY }}
           path: .seo
           persist-credentials: false
+      - if: ${{ steps.seo-checkout.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ needs.check.outputs.site-out }}
+          path: site/out
+          fail-on-cache-miss: true
       - name: SEO gate
         if: ${{ steps.seo-checkout.outcome == 'success' }}
         uses: ./.seo
@@ -109,10 +139,6 @@ jobs:
           target: site/out
           base-url: https://filmkit.anglehq.net/
           indexnow-key: 5a6633e9961ada69dc0e95e866ba53ab   # public by design: site/public/<key>.txt serves it
-      - name: Lighthouse (mobile + desktop, insights, and agent readiness)
-        env:
-          LH_PERF_WARN_ONLY: "1"   # a hosted runner's CPU varies run to run: performance recorded, not asserted
-        run: pnpm lighthouse
 
   # One comment on the PR listing the new elements outside @angleos/ui, edited in place on later pushes. Its own job,
   # so the only write token never sits beside pnpm's packages. Never fails: a drop below the baseline fails the check
@@ -143,7 +169,7 @@ jobs:
   # only to the account-id lookup and wrangler deploy steps (never npm ci / pnpm install / pnpm build).
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    needs: check
+    needs: [check, seo]   # the SEO gate gates the deploy: a failed or skipped seo job skips it
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -193,7 +219,7 @@ jobs:
         run: node scripts/live-checks.mjs out https://filmkit.anglehq.net
       # Tells IndexNow (Bing, Yandex, Seznam, Naver) which sitemap URLs changed, once production is live; the action
       # submits only on master, never on a PR, and turns an IndexNow 4xx/5xx or network error into a warning. Its gate
-      # run here only reports: the check job gated this build, and master's baseline is saved there. Production is
+      # run here only reports: the seo job gated this build, and master's baseline is saved there. Production is
       # already live by now, so a failure in either step is a warning, never a failed deploy.
       - id: seo-checkout
         if: ${{ env.SEO_KEY_SET == 'true' }}

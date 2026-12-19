@@ -11,7 +11,8 @@ Each `site.yml` run on master saves the gate's report as the actions cache entry
 `seo-audit/filmkit.anglehq.net/<run id>-<attempt>`. A pull request saves nothing; it restores the newest entry under
 the `seo-audit/filmkit.anglehq.net/` prefix (a PR can read its base branch's caches) and compares with it.
 
-Read the `SEO gate` step's log line, not the step's colour, since both modes pass:
+Read the `SEO gate` step's log line (in the `seo` job, since AngleOS/projects#1762; the `check` job before), not the
+step's colour, since both modes pass:
 
 - `SEO gate passed (regressions): …` with `Cache restored from key: seo-audit/filmkit.anglehq.net/<run>-1` means it
   compared with that master run. The job summary then says "Compared with …", not "No base report …".
