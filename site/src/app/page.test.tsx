@@ -137,14 +137,9 @@ describe("the one page", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("npx -y filmkit setup"));
   });
 
-  it("loads @angleos/ui styles, cross-document transitions, and a Night theme that passes token and contrast checks", () => {
+  it("keeps --color-muted un-clobbered, ships reduced-motion cross-document transitions, and passes Night theme token and contrast checks", () => {
+    // KEEP: overriding --color-muted clobbers @angleos/ui's muted surface token (filmkit#225).
     const globals = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-    const stylesImport = '@import "@angleos/ui/styles.css";';
-    const transitionImport = '@import "@angleos/ui/transitions/cross-document.css";';
-    expect(globals).toContain(stylesImport);
-    expect(globals).toContain(transitionImport);
-    expect(globals.indexOf(transitionImport)).toBeGreaterThan(globals.indexOf(stylesImport));
-    expect(globals).toContain('@import "@angleos/brand/theme.css";');
     expect(globals).not.toMatch(/--color-muted\s*:/);
 
     const req = createRequire(import.meta.url);

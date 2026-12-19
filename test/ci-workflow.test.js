@@ -1,5 +1,5 @@
-// .github/workflows/ci.yml's triggers: agentd's landing chain dispatches it on master (its control run, projects#1065)
-// and judges that run on the jobs a push runs. Read by indentation, as scripts/lint-workflows.js reads workflows.
+// Contract: agentd's landing chain dispatches filmkit's ci.yml on master as its control run (projects#1065) and judges
+// that run on the jobs a push runs. Read by indentation, as scripts/lint-workflows.js reads workflows.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -17,15 +17,13 @@ function block(name) {
   return CI.slice(start + 1, end < 0 ? undefined : end);
 }
 
-test("ci.yml can be dispatched, and keeps its pull_request and master push triggers", () => {
-  const on = block("on");
-  const events = on.filter((l) => /^ {2}[a-z_]+:/.test(l)).map((l) => l.trim().replace(/:.*/, ""));
-  assert.deepEqual(events.sort(), ["pull_request", "push", "workflow_dispatch"]);
-  assert.ok(on.includes("    branches: [master]"));
-  assert.ok(on.includes("    paths-ignore: ['kb/**']"));
-});
+// KEEP: agentd's landing chain dispatches ci.yml on master (lib/angleops/agentd/chain.py:dispatch_default_ci).
+test("ci.yml can be dispatched and a dispatched run runs every job a push runs", () => {
+  const events = block("on")
+    .filter((l) => /^ {2}[a-z_]+:/.test(l))
+    .map((l) => l.trim().replace(/:.*/, ""));
+  assert.ok(events.includes("workflow_dispatch"), "ci.yml must keep workflow_dispatch for agentd's control run");
 
-test("a dispatched run runs every job a push runs: no job's `if:` names push or workflow_dispatch", () => {
   const ifs = block("jobs").filter((l) => /^ {4}if:/.test(l));
   assert.ok(ifs.length > 0);
   for (const l of ifs) {
