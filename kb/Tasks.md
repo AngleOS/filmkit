@@ -10,7 +10,7 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [site: ship the example loops](https://github.com/AngleOS/filmkit/pull/49) `filmkit#49`
 - [CI renders the sound test; scan scenes for selector strings passed to kit helpers](https://github.com/AngleOS/filmkit/issues/160) `filmkit#160` · Low
 - [Monthly instruction-file lint (2026-12)](https://github.com/AngleOS/filmkit/issues/161) `filmkit#161`
-- [CI: GitHub-hosted runners for the public repo; close self-hosted runners to public repos](https://github.com/AngleOS/filmkit/issues/162) `filmkit#162` · High
 - [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/165) `filmkit#165`
 - [Weekly memory consolidation (2026-W49)](https://github.com/AngleOS/filmkit/issues/167) `filmkit#167`
 - [Weekly review-findings mining (2026-W49)](https://github.com/AngleOS/filmkit/issues/168) `filmkit#168`
+- [Build filmkit's Angle theme from @angleos/brand](https://github.com/AngleOS/filmkit/issues/169) `filmkit#169` · Medium
