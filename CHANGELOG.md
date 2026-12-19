@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/AngleOS/filmkit/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+
+### Features
+
+* **seo:** serve IndexNow key file and notify IndexNow on production deploy ([#264](https://github.com/AngleOS/filmkit/issues/264)) ([11d941d](https://github.com/AngleOS/filmkit/commit/11d941dc0baab38c6cd86b64aa587431bb56dada))
+
 ## [0.3.0](https://github.com/AngleOS/filmkit/compare/v0.2.0...v0.3.0) (2026-12-18)
 
 
