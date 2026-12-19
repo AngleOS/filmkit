@@ -15,7 +15,7 @@ import {
 export const SITE_NAME = "Angle Filmkit";
 
 export const SITE_DESCRIPTION =
-  "Your AI agent makes the film. Write a brief; Angle Filmkit builds it from scenes with taste, checks every format, looks at its own frames and renders 16:9, 1:1, 4:5 and 9:16 with sound and captions.";
+  "Your AI agent makes the film. Write a brief; Angle Filmkit builds it, checks its own frames and renders 16:9, 1:1, 4:5 and 9:16 with sound and captions.";
 
 export const WEBMCP_DATA_PATH = "/webmcp.json";
 
@@ -52,6 +52,21 @@ export function softwareApplicationJsonLd() {
       name: "Angle",
       url: "https://anglehq.net/",
     },
+  };
+}
+
+/**
+ * The page's JSON-LD: a WebSite node, whose name and alternateName Google shows as the site name in results, and the
+ * SoftwareApplication.
+ */
+export function pageJsonLd() {
+  const { "@context": context, ...app } = softwareApplicationJsonLd();
+  return {
+    "@context": context,
+    "@graph": [
+      { "@type": "WebSite", name: SITE_NAME, alternateName: "Filmkit", url: SITE_URL },
+      app,
+    ],
   };
 }
 

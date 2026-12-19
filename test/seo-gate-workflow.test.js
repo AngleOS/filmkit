@@ -1,0 +1,68 @@
+// site.yml runs AngleOS/seo's SEO gate on the built site (filmkit#259). AngleOS/seo is private and filmkit public, so the
+// check job checks the action out with a read-only App token and runs it locally, on a GitHub-hosted runner, and skips
+// it with a notice where the key isn't (fork and Dependabot PRs). Read by indentation, as lint-workflows.js does.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const SITE = readFileSync(new URL("../.github/workflows/site.yml", import.meta.url), "utf8");
+
+/** The `check` job's lines, up to the next job. */
+function checkJob() {
+  const lines = SITE.split("\n");
+  const start = lines.indexOf("  check:");
+  assert.ok(start >= 0, "site.yml has a check job");
+  const end = lines.findIndex((l, i) => i > start && /^ {2}[A-Za-z0-9_-]+:/.test(l));
+  return lines.slice(start, end).join("\n");
+}
+
+/**
+ * The step whose first line matches `head`, up to the next step.
+ * @param {string} job
+ * @param {RegExp} head
+ */
+function step(job, head) {
+  const steps = job.split(/\n(?= {6}- )/);
+  const found = steps.find((s) => head.test(s));
+  assert.ok(found, `check job has a step matching ${head}`);
+  return `${found}\n`;
+}
+
+test("site.yml runs on pull requests and master pushes, its check job on a GitHub-hosted runner", () => {
+  assert.match(SITE, /^ {2}pull_request:\n/m);
+  assert.match(SITE, /^ {2}push:\n {4}branches: \[master\]/m);
+  assert.match(checkJob(), /^ {4}runs-on: ubuntu-latest$/m);
+  assert.doesNotMatch(SITE, /self-hosted/);
+});
+
+test("the gate runs from a pinned AngleOS/seo checkout on site/out, after the build, without an artifact", () => {
+  const job = checkJob();
+  const gate = step(job, /name: SEO gate\n/);
+  assert.match(gate, /uses: \.\/\.seo\n/);
+  assert.match(gate, /target: site\/out\n/);
+  assert.match(gate, /base-url: https:\/\/filmkit\.anglehq\.net\/\n/);
+  assert.doesNotMatch(gate, /upload:/);
+  assert.ok(job.indexOf("run: pnpm build") < job.indexOf("name: SEO gate\n"), "the gate runs after the build");
+
+  const checkout = step(job, /repository: AngleOS\/seo/);
+  assert.match(checkout, /ref: [0-9a-f]{40} {3}# Dependabot doesn't bump a checkout ref/);
+  assert.match(checkout, /path: \.seo\n/);
+  assert.match(checkout, /persist-credentials: false/);
+});
+
+test("the token reads AngleOS/seo only, and the gate is skipped with a notice without the App key", () => {
+  const job = checkJob();
+  assert.match(job, /SEO_KEY_SET: \$\{\{ secrets\.ANGLE_AGENTS_APP_KEY != '' \}\}/);
+  const token = step(job, /id: seo-token/);
+  assert.match(token, /if: \$\{\{ env\.SEO_KEY_SET == 'true' \}\}/);
+  assert.match(token, /repositories: seo\n/);
+  assert.match(token, /permission-contents: read\n/);
+  assert.doesNotMatch(token, /permission-(?!contents)/);
+  for (const head of [/repository: AngleOS\/seo/, /name: SEO gate\n/]) {
+    assert.match(step(job, head), /if: \$\{\{ steps\.seo-token\.outcome == 'success' \}\}/);
+  }
+  const skipped = step(job, /name: SEO gate skipped/);
+  assert.match(skipped, /if: \$\{\{ env\.SEO_KEY_SET != 'true' \}\}/);
+  assert.match(skipped, /::notice title=SEO gate::/);
+  assert.equal(SITE.match(/ANGLE_AGENTS_APP_KEY \}\}/g)?.length, 1, "the key itself reaches the token step only");
+});

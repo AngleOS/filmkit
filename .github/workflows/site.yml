@@ -11,6 +11,7 @@ name: site
 # only: the repo is public (filmkit#162). The Angle brand files the site imports (src/app/icon.svg,
 # src/app/angle-palette.css, src/lib/angle-brand.ts) are gitignored and generated from @angleos/brand by the root's
 # `npm ci` prepare script.
+# After the build, AngleOS/seo's SEO gate checks out/ (filmkit#259).
 on:
   pull_request:
     paths: ['site/**', 'docs/install-with-your-agent.md', '.github/workflows/site.yml', '.github/scripts/slop-lint.py', 'scripts/angle-theme.js', 'scripts/ui-coverage-comment.js', 'package-lock.json', '.npmrc']
@@ -35,6 +36,8 @@ jobs:
         working-directory: site
     outputs:
       ui-coverage: ${{ steps.ui-coverage.outputs.comment }}
+    env:
+      SEO_KEY_SET: ${{ secrets.ANGLE_AGENTS_APP_KEY != '' }}   # the key itself goes only to the seo-token step
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,6 +82,36 @@ jobs:
       - name: slop-lint (built pages and llms.txt)
         run: |
           { find out -name '*.html' -not -path 'out/_next/*' -print0; printf 'out/llms.txt\0out/llms-full.txt\0'; } | xargs -0 python3 ../.github/scripts/slop-lint.py
+      # AngleOS/seo's SEO gate on the built site (filmkit#259): fails a PR on SEO regressions against master's report,
+      # which each push to master caches. A public repo's workflow can't `uses:` an action in a private repo, so it's
+      # checked out with a read-only angle-agents App token and run as a local action; the action allows a
+      # GitHub-hosted runner for a public repo. Fork and Dependabot PRs get no secrets, so it's skipped with a notice.
+      - name: SEO gate skipped
+        if: ${{ env.SEO_KEY_SET != 'true' }}
+        run: echo "::notice title=SEO gate::skipped, no ANGLE_AGENTS_APP_KEY (a fork or Dependabot PR)"
+      - id: seo-token
+        if: ${{ env.SEO_KEY_SET == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23liQ5HhPFVVR3DP5q # angle-agents (public)
+          private-key: ${{ secrets.ANGLE_AGENTS_APP_KEY }}
+          owner: AngleOS
+          repositories: seo
+          permission-contents: read
+      - if: ${{ steps.seo-token.outcome == 'success' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: AngleOS/seo
+          ref: d38586258be994c353d227ce1af7c2018aa5cb45   # Dependabot doesn't bump a checkout ref: move it by hand
+          token: ${{ steps.seo-token.outputs.token }}
+          path: .seo
+          persist-credentials: false
+      - name: SEO gate
+        if: ${{ steps.seo-token.outcome == 'success' }}
+        uses: ./.seo
+        with:
+          target: site/out
+          base-url: https://filmkit.anglehq.net/
       - name: Lighthouse (mobile + desktop, insights, and agent readiness)
         env:
           LH_PERF_WARN_ONLY: "1"   # a hosted runner's CPU varies run to run: performance recorded, not asserted

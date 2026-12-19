@@ -4,7 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { WebMcpTools } from "@/components/webmcp-tools";
-import { SITE_DESCRIPTION, softwareApplicationJsonLd } from "@/lib/agents";
+import { pageJsonLd, SITE_DESCRIPTION } from "@/lib/agents";
 import { BRAND_COLORS } from "@/lib/angle-brand";
 import { asset, SITE_URL } from "@/lib/content";
 import "./globals.css";
@@ -46,7 +46,7 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const jsonLd = JSON.stringify(softwareApplicationJsonLd());
+  const jsonLd = JSON.stringify(pageJsonLd());
   return (
     <html lang="en" className={`dark angle-night ${GeistSans.variable} ${GeistMono.variable}`}>
       <head>
