@@ -10,7 +10,7 @@
 //   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --account-id
 //   CLOUDFLARE_API_TOKEN=... node scripts/live-checks.mjs --clear-legacy-cname filmkit.anglehq.net angleos.github.io
 import { promises as dns, lookup as systemLookup } from "node:dns";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import { join } from "node:path";
@@ -27,6 +27,19 @@ export const AGENT_FILES = {
   "/.well-known/ard.json": "application/json",
   "/webmcp.json": "application/json",
 };
+
+/**
+ * The IndexNow key files in `outDir`'s root: `<key>.txt` holding exactly its own name. IndexNow fetches one to prove
+ * we control the host before it takes a URL list from the deploy's AngleOS/seo step (filmkit#263).
+ */
+export async function indexNowKeyFiles(outDir) {
+  const keys = [];
+  for (const name of await readdir(outDir)) {
+    const key = name.match(/^([A-Za-z0-9-]{8,128})\.txt$/)?.[1];
+    if (key && (await readFile(join(outDir, name), "utf8")) === key) keys.push(`/${name}`);
+  }
+  return keys;
+}
 
 const BROWSER = {
   "User-Agent":
@@ -297,7 +310,11 @@ export async function check({ outDir, origin, fetchImpl = publicFetch() }) {
     assertHeaders(staticAsset, assetRes);
   }
 
-  for (const [path, type] of Object.entries(AGENT_FILES)) {
+  const files = {
+    ...AGENT_FILES,
+    ...Object.fromEntries((await indexNowKeyFiles(outDir)).map((path) => [path, "text/plain"])),
+  };
+  for (const [path, type] of Object.entries(files)) {
     const expected = await readFile(join(outDir, path.slice(1)), "utf8");
     const res = await get(path);
     if (res.status !== 200) failures.push(`${path} answered ${res.status}, not 200`);

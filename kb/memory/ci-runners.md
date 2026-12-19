@@ -19,7 +19,9 @@ Hosted minutes are free for a public repo.
   private repo, but a public repo can't `uses:` an action from a private one, so `site.yml` checks AngleOS/seo out with
   `SEO_DEPLOY_KEY`, a read-only deploy key on that repo, and runs it as `./.seo`; without the key it's skipped with a
   notice (filmkit#259). Never the angle-agents App key there: it mints write tokens org-wide and stays in master-only
-  environments. The checkout's `ref:` is a commit SHA that Dependabot doesn't bump.
+  environments. The checkout's `ref:` is a commit SHA that Dependabot doesn't bump. The deploy job checks out the
+  same commit after `Check production` to submit changed sitemap URLs to IndexNow, warn-only (filmkit#263); move both
+  refs together.
 - **`release.yml` must stay GitHub-hosted anyway.** npm accepts provenance (and trusted publishing) only from a
   cloud-hosted runner (D-20261112-13-delegated).
 
