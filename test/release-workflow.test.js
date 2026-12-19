@@ -3,7 +3,7 @@
 // runs only when release-please has just cut a release. Read by indentation, as scripts/lint-workflows.js reads
 // workflows.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { workflowFiles } from "../scripts/lint-workflows.js";
@@ -71,7 +71,7 @@ test("only release.yml publishes to npm or asks for an OIDC token", () => {
   }
 });
 
-test("release-please tags v<version>, the tag the publish checks, and keeps site/ and kb/ out of the changelog", () => {
+test("release-please tags v<version>, the tag the publish checks, and keeps site/, kb/ and test/ out of the changelog", () => {
   const config = JSON.parse(read("release-please-config.json"));
   assert.deepEqual(Object.keys(config.packages), ["."]);
   const root = config.packages["."];
@@ -80,7 +80,23 @@ test("release-please tags v<version>, the tag the publish checks, and keeps site
   assert.equal(root["include-component-in-tag"], false); // else the tag is filmkit-v<version>
   assert.notEqual(root["include-v-in-tag"], false);
   assert.equal(root["bump-minor-pre-major"], true);
-  for (const dir of ["site", "kb"]) assert.ok(root["exclude-paths"].includes(dir), `${dir} isn't excluded`);
+  for (const dir of ["site", "kb", ".github", "test"]) {
+    assert.ok(root["exclude-paths"].includes(dir), `${dir} isn't excluded`);
+  }
+});
+
+// release-please drops a commit only when every file it touches is under an excluded path, and it matches a path as
+// a directory prefix (`${path}/`), so a root file such as .gitleaksignore can't be excluded and an excluded path that
+// holds shipped files would hide real package changes from the release.
+test("release-please's exclude-paths are directories that ship nothing in the npm package", () => {
+  const excluded = JSON.parse(read("release-please-config.json")).packages["."]["exclude-paths"];
+  const shipped = JSON.parse(read("package.json")).files;
+  for (const dir of excluded) {
+    assert.ok(statSync(new URL(dir, ROOT)).isDirectory(), `${dir} isn't a directory, so release-please can't exclude it`);
+    for (const entry of shipped) {
+      assert.ok(!entry.startsWith(`${dir}/`) && entry !== dir, `${dir} holds ${entry}, which ships in the package`);
+    }
+  }
 });
 
 test("the manifest's version is package.json's: only the release PR moves either", () => {

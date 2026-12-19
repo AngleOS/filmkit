@@ -3,7 +3,9 @@ name: release
 # release-please keeps one release PR open from the Conventional Commit squash titles on master
 # (release-please-config.json, .release-please-manifest.json): it bumps package.json and writes CHANGELOG.md. Merging
 # that PR tags v<version>, makes the GitHub Release, and `publish` below puts that version on npm. Nothing else
-# publishes. Commits that touch only site/, kb/ or .github/ stay out of the changelog: none of them ships in the package.
+# publishes. Commits that touch only site/, kb/, .github/ or test/ stay out of the changelog: none of them ships in the
+# package. exclude-paths only matches directories, so a commit that also touches a root file (.gitleaksignore) still
+# counts; give its PR body a BEGIN_COMMIT_OVERRIDE block with a non-releasing type.
 #
 # Both jobs are in this one file because npm's trusted publisher for filmkit names AngleOS/filmkit and release.yml:
 # `npm publish` in any other workflow is refused. npm takes the publish job's OIDC token in place of a stored one (npm

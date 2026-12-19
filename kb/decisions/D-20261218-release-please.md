@@ -7,8 +7,11 @@ date: 2026-12-18
 
 - **Decision:** release-please (`release-please-config.json`, `.release-please-manifest.json`; release-type `node`,
   `bump-minor-pre-major`, tags `v<version>`) keeps one release PR open from the squash titles on master. It bumps
-  `package.json` and writes `CHANGELOG.md`. Commits that touch only `site/`, `kb/` or `.github/` stay out of it.
-  Merging the release PR tags the version, makes the GitHub Release, and publishes to npm.
+  `package.json` and writes `CHANGELOG.md`. Commits that touch only `site/`, `kb/`, `.github/` or `test/` stay out
+  of it. Merging the release PR tags the version, makes the GitHub Release, and publishes to npm.
+  - **Root files:** `exclude-paths` matches only directories, so a site or CI commit that also touches a root file
+    such as `.gitleaksignore` still counts (filmkit#264 cut a spurious 0.4.0 PR, filmkit#266, that way). Its PR body
+    gets a `BEGIN_COMMIT_OVERRIDE` block with a non-releasing type (`chore`, `ci`).
   - **One workflow:** the release-please job and the publish job are both in `.github/workflows/release.yml`, on
     `push: master`. npm's trusted publisher for filmkit names that file, so the publish can't move. `publish` runs when
     release-please reports `release_created`, not on the tag's push. It keeps the tag/version check, `npm ci`,
