@@ -104,7 +104,7 @@ jobs:
   # repo. Its own job, so the key never sits in a job that runs the PR's code: a step there (pnpm's packages, the
   # build) could put a `git` on PATH that the checkout then runs with the key (AngleOS/projects#1762). Fork and
   # Dependabot PRs get no secrets, so it's skipped with a notice. Runs when the build was cached, even if Lighthouse
-  # then failed the check job.
+  # then failed the check job. Master's deploy waits for it.
   # noqa: pr_secrets the key only checks out AngleOS/seo, in a job that runs none of the PR's code
   seo:
     needs: [check]
@@ -169,7 +169,7 @@ jobs:
   # only to the account-id lookup and wrangler deploy steps (never npm ci / pnpm install / pnpm build).
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    needs: check
+    needs: [check, seo]   # the SEO gate gates the deploy: a failed or skipped seo job skips it
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -219,7 +219,7 @@ jobs:
         run: node scripts/live-checks.mjs out https://filmkit.anglehq.net
       # Tells IndexNow (Bing, Yandex, Seznam, Naver) which sitemap URLs changed, once production is live; the action
       # submits only on master, never on a PR, and turns an IndexNow 4xx/5xx or network error into a warning. Its gate
-      # run here only reports: the check job gated this build, and master's baseline is saved there. Production is
+      # run here only reports: the seo job gated this build, and master's baseline is saved there. Production is
       # already live by now, so a failure in either step is a warning, never a failed deploy.
       - id: seo-checkout
         if: ${{ env.SEO_KEY_SET == 'true' }}

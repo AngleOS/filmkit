@@ -60,11 +60,16 @@ test("only the AngleOS/seo checkouts receive SEO_DEPLOY_KEY, never beside a PR's
   // pnpm's packages and the build are the PR's code: a step of theirs could put a `git` on PATH that the checkout runs
   // with the key. So the check job never names it, and the seo job runs nothing but the skip notice and actions.
   assert.doesNotMatch(checkJob(), /secrets\.SEO_DEPLOY_KEY/);
-  const runs = seoJob().match(/^ {8}run: .*$/gm) ?? [];
-  assert.deepEqual(runs, [`        run: echo "::notice title=SEO gate::skipped, no SEO_DEPLOY_KEY (a fork or Dependabot PR)"`]);
+  const runs = (seoJob().match(/^ {6}(?:- | {2})run:.*$/gm) ?? []).map((r) => r.trim());
+  assert.deepEqual(runs, [`run: echo "::notice title=SEO gate::skipped, no SEO_DEPLOY_KEY (a fork or Dependabot PR)"`]);
   assert.doesNotMatch(seoJob(), /uses: actions\/checkout@[0-9a-f]+[^\n]*\n(?! {8}with:\n {10}repository: AngleOS\/seo)/);
   // The angle-agents App key mints write tokens for every org repo: master-only environments, never a PR job.
-  assert.doesNotMatch(checkJob(), /ANGLE_AGENTS_APP_KEY|create-github-app-token/);
+  for (const j of [checkJob(), seoJob()]) assert.doesNotMatch(j, /ANGLE_AGENTS_APP_KEY|create-github-app-token/);
+});
+
+// KEEP: the SEO gate gates master's deploy (filmkit#259); it left the check job for its own (AngleOS/projects#1762).
+test("deploy waits for the seo job as well as the build", () => {
+  assert.match(deployJob(), /^ {4}needs: \[check, seo\](?: +#.*)?$/m);
 });
 
 // KEEP: IndexNow validates site/public/<key>.txt verbatim against the submitted key.
