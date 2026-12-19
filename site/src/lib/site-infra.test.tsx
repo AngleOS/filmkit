@@ -29,6 +29,7 @@ import {
   blockedScripts,
   check,
   clearLegacyCname,
+  indexNowKeyFiles,
   waitUntilLive,
 } from "../../scripts/live-checks.mjs";
 import trimUiSources, {
@@ -44,6 +45,7 @@ import {
 } from "../../scripts/serve.mjs";
 
 const tempDirs: string[] = [];
+const INDEXNOW_KEY = "test-indexnow-key";
 
 afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {
@@ -66,6 +68,7 @@ async function writeBuiltSite(scriptBody = "self.__next_f.push([1])") {
   await writeFile(join(dir, "llms-full.txt"), "# Angle Filmkit full\n");
   await writeFile(join(dir, ".well-known/ard.json"), '{"entries":[]}\n');
   await writeFile(join(dir, "webmcp.json"), "{}\n");
+  await writeFile(join(dir, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
   await writeFile(join(dir, "_headers"), headersFile({ scripts: [cspHash(scriptBody)] }));
   return dir;
 }
@@ -247,6 +250,31 @@ describe("_headers, flight coalescing and serve.mjs", () => {
       };
       const afterTamper = await check({ outDir: dir, origin: url, fetchImpl: tamperedFetch });
       expect(afterTamper.some((f) => f.includes("differs from the built index.html"))).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("checks the IndexNow key file live: served, text/plain, and holding exactly its key", async () => {
+    const dir = await writeBuiltSite();
+    // llms-full.txt has a key-shaped name but not its own name as its body: it is no key file.
+    expect(await indexNowKeyFiles(dir)).toEqual([`/${INDEXNOW_KEY}.txt`]);
+    const { server, url } = await serve(dir, 0);
+    const keyUrl = `${url}/${INDEXNOW_KEY}.txt`;
+    const answer =
+      (status: number, body: string): typeof fetch =>
+      async (input, init) =>
+        String(input) === keyUrl
+          ? new Response(body, { status, headers: (await fetch(input, init)).headers })
+          : fetch(input, init);
+    try {
+      expect(await check({ outDir: dir, origin: url, fetchImpl: fetch })).toEqual([]);
+      expect(await check({ outDir: dir, origin: url, fetchImpl: answer(404, "") })).toContain(
+        `/${INDEXNOW_KEY}.txt answered 404, not 200`,
+      );
+      expect(
+        await check({ outDir: dir, origin: url, fetchImpl: answer(200, `${INDEXNOW_KEY}\n`) }),
+      ).toContain(`/${INDEXNOW_KEY}.txt differs from the built file`);
     } finally {
       server.close();
     }
