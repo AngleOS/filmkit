@@ -39,7 +39,7 @@ jobs:
         working-directory: site
     outputs:
       ui-coverage: ${{ steps.ui-coverage.outputs.comment }}
-      site-out: ${{ steps.site-out.outputs.artifact-id }}
+      site-out: ${{ steps.site-out.outputs.key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,14 +84,14 @@ jobs:
       - name: slop-lint (built pages and llms.txt)
         run: |
           { find out -name '*.html' -not -path 'out/_next/*' -print0; printf 'out/llms.txt\0out/llms-full.txt\0'; } | xargs -0 python3 ../.github/scripts/slop-lint.py
-      # The built site for the seo job's SEO gate. A day is enough: that job runs right after this one.
-      - id: site-out
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # The built site for the seo job's SEO gate, through the actions cache (keyed on the run), not an artifact: a
+      # handoff artifact fails once the org's artifact storage is spent (AngleOS/projects#1647).
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: site-out
+          key: filmkit-site-out-${{ github.run_id }}-${{ github.run_attempt }}
           path: site/out
-          retention-days: 1
-          if-no-files-found: error
+      - id: site-out
+        run: echo "key=filmkit-site-out-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Lighthouse (mobile + desktop, insights, and agent readiness)
         env:
           LH_PERF_WARN_ONLY: "1"   # a hosted runner's CPU varies run to run: performance recorded, not asserted
@@ -103,7 +103,7 @@ jobs:
   # mints write tokens org-wide), and run as a local action; the action allows a GitHub-hosted runner for a public
   # repo. Its own job, so the key never sits in a job that runs the PR's code: a step there (pnpm's packages, the
   # build) could put a `git` on PATH that the checkout then runs with the key (AngleOS/projects#1762). Fork and
-  # Dependabot PRs get no secrets, so it's skipped with a notice. Runs when the build was uploaded, even if Lighthouse
+  # Dependabot PRs get no secrets, so it's skipped with a notice. Runs when the build was cached, even if Lighthouse
   # then failed the check job.
   # noqa: pr_secrets the key only checks out AngleOS/seo, in a job that runs none of the PR's code
   seo:
@@ -127,10 +127,11 @@ jobs:
           path: .seo
           persist-credentials: false
       - if: ${{ steps.seo-checkout.outcome == 'success' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: site-out
+          key: ${{ needs.check.outputs.site-out }}
           path: site/out
+          fail-on-cache-miss: true
       - name: SEO gate
         if: ${{ steps.seo-checkout.outcome == 'success' }}
         uses: ./.seo
