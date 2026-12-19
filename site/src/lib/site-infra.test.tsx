@@ -45,7 +45,7 @@ import {
 } from "../../scripts/serve.mjs";
 
 const tempDirs: string[] = [];
-const INDEXNOW_KEY = "0123456789abcdef0123456789abcdef";
+const INDEXNOW_KEY = "test-indexnow-key";
 
 afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {

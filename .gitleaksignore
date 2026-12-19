@@ -1,0 +1,4 @@
+# site/src/lib/site-infra.test.tsx used a high-entropy placeholder IndexNow key in commit df48828 (replaced with a
+# low-entropy test string in the next commit); IndexNow keys are public by design, and this was a dummy test value
+# (filmkit#263, PR #264).
+df48828b9af9d837fb1c81dd8d2697f96ea8fced:site/src/lib/site-infra.test.tsx:generic-api-key:48
