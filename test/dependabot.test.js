@@ -1,6 +1,6 @@
-// Cross-file invariants for .github/dependabot.yml against .npmrc and site/pnpm-workspace.yaml (filmkit#207).
-// The no-packages.anglehq.net-registry rule lives in `pj audit` `dependabot` (AngleOS/projects#1649). Read by
-// indentation, as test/ci-workflow.test.js reads ci.yml.
+// Cross-file invariant for .github/dependabot.yml against site/pnpm-workspace.yaml (filmkit#207). The registry and
+// directory-coverage rules live in the fleet's workflow lint (`dependabot`, `dependabot_coverage`; AngleOS/projects#1649,
+// AngleOS/projects#1762). Read by indentation, as test/ci-workflow.test.js reads ci.yml.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -42,26 +42,9 @@ const value = (lines, key) =>
     ?.replace(/\s+#.*$/, "")
     .replace(/^["']|["']$/g, "");
 
-/** @param {string} url */
-const host = (url) => new URL(url).host;
-
 const npmUpdates = entries(block("updates"), /^ {2}- /)
   .filter((e) => value(e, "package-ecosystem") === "npm")
   .map((e) => ({ directory: value(e, "directory") ?? "" }));
-
-/**
- * The registry hosts a directory's .npmrc sends a scope (or everything) to.
- * @param {string} directory
- */
-function npmrcHosts(directory) {
-  const file = new URL(`.${directory.replace(/\/?$/, "/")}.npmrc`, ROOT);
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .map((l) => l.match(/^\s*(?:@[\w-]+:)?registry\s*=\s*(\S+)/)?.[1])
-    .filter((u) => u !== undefined)
-    .map(host);
-}
 
 /**
  * The items of a top-level YAML list `key:` in `file`, stripped of quotes and trailing comments.
@@ -97,12 +80,6 @@ function usesAngleScope(directory) {
     Object.keys(pkg[section] ?? {}).some((name) => name.startsWith("@angleos/")),
   );
 }
-
-// FLEET leftover: stays until AngleOS/projects#1762 adds the lockfile-dir coverage rule to pj audit.
-test("dependabot.yml has npm updates for / and /site, each with an .npmrc that names Angle's registry", () => {
-  assert.deepEqual(npmUpdates.map((u) => u.directory).sort(), ["/", "/site"]);
-  for (const u of npmUpdates) assert.deepEqual(npmrcHosts(u.directory), ["packages.anglehq.net"], u.directory);
-});
 
 // KEEP: cross-file invariant between dependabot.yml, pnpm-lock.yaml, package.json and pnpm-workspace.yaml (filmkit#207).
 test("pnpm directories that depend on @angleos/* exclude it from pnpm's minimumReleaseAge gate", () => {
