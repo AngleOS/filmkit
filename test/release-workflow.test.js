@@ -9,8 +9,8 @@ import { workflowFiles } from "../scripts/lint-workflows.js";
 const ROOT = new URL("..", import.meta.url);
 const read = (/** @type {string} */ path) => readFileSync(new URL(path, ROOT), "utf8");
 
-// KEEP (FLEET candidate for id-token: write via AngleOS/projects#1762): npm's trusted publisher only trusts
-// release.yml, so no other workflow may run npm publish or request an OIDC token.
+// KEEP: npm's trusted publisher only trusts release.yml, so no other workflow may run npm publish or request an OIDC
+// token. The fleet's `token_permissions` rule accepts `id-token: write` in any job that has a step.
 test("only release.yml publishes to npm or asks for an OIDC token", () => {
   for (const file of workflowFiles(fileURLToPath(ROOT))) {
     if (file.endsWith("/release.yml")) continue;
