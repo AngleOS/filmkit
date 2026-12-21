@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
         working-directory: .
       # Node 25+ ships without corepack: install the pnpm package.json pins.
-      - run: npm install -g pnpm@10.27.0
+      - run: npm install -g pnpm@10.34.10
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -188,7 +188,7 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: .
-      - run: npm install -g pnpm@10.27.0
+      - run: npm install -g pnpm@10.34.10
       - run: pnpm install --frozen-lockfile
       - name: Build static export, agent files and _headers
         run: pnpm build
