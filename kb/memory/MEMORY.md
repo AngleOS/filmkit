@@ -15,3 +15,4 @@
 - [Lighthouse beacon dependency tree](lighthouse-beacon-dependency-tree.md) — Cloudflare Web Analytics injects a High-priority module beacon on live anglehq.net pages that makes Lighthouse network-dependency-tree-insight score 0 even when mapped to ~NOTFOUND
 - [Review conventional commit pr titles](review_conventional_commit_pr_titles.md) — Title every PR as a Conventional Commit (type(scope)!: summary) using a valid type, never a prose prefix like "fix master:" or "FilmKit site:
 - [Seo gate baseline](seo-gate-baseline.md) — How site.yml's SEO gate finds master's baseline (an actions cache entry per master run), how to tell a compared run from a no-baseline one, and what makes a PR fall back to no-baseline
+- [Review tests fail when claim breaks](review_tests_fail_when_claim_breaks.md) — Make every test fail when the property its name claims breaks; break the code once and watch it go red before pushing
