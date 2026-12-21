@@ -4,7 +4,7 @@ toolchain = "node"
 run = "npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
 timeout = 300
 
-# `site/package.json` pins `pnpm@10.27.0` in `packageManager`; `corepack` fetches it from `COREPACK_NPM_REGISTRY`.
+# `site/package.json` pins `pnpm@10.34.10` in `packageManager`; `corepack` fetches it from `COREPACK_NPM_REGISTRY`.
 [generators.pnpm-lock-site]
 toolchain = "node"
 dir = "site"
