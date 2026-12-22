@@ -12,9 +12,9 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [brand: Angle Filmkit — the angle theme, the README hero, trademarks](https://github.com/AngleOS/filmkit/pull/16) `filmkit#16`
 - [site: the Angle Filmkit one-pager on GitHub Pages](https://github.com/AngleOS/filmkit/pull/26) `filmkit#26`
 - [site: ship the example loops](https://github.com/AngleOS/filmkit/pull/49) `filmkit#49`
-- [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/165) `filmkit#165`
 - [Test diet: delete low-value tests](https://github.com/AngleOS/filmkit/issues/178) `filmkit#178` · Low
-- [CI hygiene: timeout-minutes on every job, SHA-pinned actions, and a workflow lint](https://github.com/AngleOS/filmkit/issues/179) `filmkit#179` · Low
-- [secrets: run the hub's secret-scan (gitleaks) on every PR, gated by ci-ok](https://github.com/AngleOS/filmkit/issues/180) `filmkit#180` · Medium
 - [Build the Angle theme from @angleos/brand at build time; stop committing generated brand files](https://github.com/AngleOS/filmkit/issues/190) `filmkit#190` · Medium
 - [ci.yml: add workflow_dispatch so agentd's landing chain can dispatch a master control run](https://github.com/AngleOS/filmkit/issues/193) `filmkit#193` · Low
+- [site: move the one-pager onto @angleos/ui (theme mapping, layout layer, Tabs and CopyButton)](https://github.com/AngleOS/filmkit/issues/198) `filmkit#198` · Low
+- [Page transitions on the site with @angleos/ui 0.20.0](https://github.com/AngleOS/filmkit/issues/199) `filmkit#199` · Low
+- [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/197) `filmkit#197`
