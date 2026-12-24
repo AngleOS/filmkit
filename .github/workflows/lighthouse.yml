@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   lighthouse:
-    uses: AngleOS/design/.github/workflows/lighthouse.yml@ab5b0db3af50aafdfb2f16b2ca1bd1e720ad0a18 # v0.1.0
+    uses: AngleOS/design/.github/workflows/lighthouse.yml@3f30a4db86f4a6083528aa2f9a8fcd761eb61e9b # v0.1.0
     with:
       working-directory: site
       install-command: (cd .. && npm ci --no-audit --no-fund) && npm install -g pnpm@10.34.10 && pnpm install --frozen-lockfile
