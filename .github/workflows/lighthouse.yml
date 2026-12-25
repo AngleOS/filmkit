@@ -44,5 +44,5 @@ jobs:
       config-path: lighthouse.config.json
       blocking: true
       artifact-name: filmkit-site-lighthouse
-      design-ref: ab5b0db3af50aafdfb2f16b2ca1bd1e720ad0a18
+      design-ref: 3f30a4db86f4a6083528aa2f9a8fcd761eb61e9b
       runs-on: '"ubuntu-latest"'
