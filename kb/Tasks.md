@@ -12,9 +12,9 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [brand: Angle Filmkit — the angle theme, the README hero, trademarks](https://github.com/AngleOS/filmkit/pull/16) `filmkit#16`
 - [site: the Angle Filmkit one-pager on GitHub Pages](https://github.com/AngleOS/filmkit/pull/26) `filmkit#26`
 - [site: ship the example loops](https://github.com/AngleOS/filmkit/pull/49) `filmkit#49`
-- [site: move the one-pager onto @angleos/ui (theme mapping, layout layer, Tabs and CopyButton)](https://github.com/AngleOS/filmkit/issues/198) `filmkit#198` · Low
-- [Page transitions on the site with @angleos/ui 0.20.0](https://github.com/AngleOS/filmkit/issues/199) `filmkit#199` · Low
 - [Weekly review-findings mining (2026-W51)](https://github.com/AngleOS/filmkit/issues/240) `filmkit#240`
 - [Weekly dependency / CVE review (2026-W51)](https://github.com/AngleOS/filmkit/issues/242) `filmkit#242`
 - [Weekly memory consolidation (2026-W51)](https://github.com/AngleOS/filmkit/issues/243) `filmkit#243`
 - [Site deploy: wait for a stable edge before live Lighthouse (stale CSP fails the gate)](https://github.com/AngleOS/filmkit/issues/247) `filmkit#247` · Medium
+- [Release filmkit to npm from Conventional Commits with release-please](https://github.com/AngleOS/filmkit/issues/248) `filmkit#248` · Medium
+- [Data binding: fill bars and counter from a CSV or JSON file in the studio](https://github.com/AngleOS/filmkit/issues/249) `filmkit#249` · Low
