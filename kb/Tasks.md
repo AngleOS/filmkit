@@ -14,7 +14,7 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [site: ship the example loops](https://github.com/AngleOS/filmkit/pull/49) `filmkit#49`
 - [site: move the one-pager onto @angleos/ui (theme mapping, layout layer, Tabs and CopyButton)](https://github.com/AngleOS/filmkit/issues/198) `filmkit#198` · Low
 - [Page transitions on the site with @angleos/ui 0.20.0](https://github.com/AngleOS/filmkit/issues/199) `filmkit#199` · Low
-- [FilmKit site: long cache lifetimes for hashed assets, flat render path, and agent-ready (llms.txt, ARD, WebMCP)](https://github.com/AngleOS/filmkit/issues/203) `filmkit#203`
-- [fix master: Dependabot](https://github.com/AngleOS/filmkit/issues/207) `filmkit#207`
-- [fix master: deploy](https://github.com/AngleOS/filmkit/issues/215) `filmkit#215`
 - [Weekly review-findings mining (2026-W51)](https://github.com/AngleOS/filmkit/issues/240) `filmkit#240`
+- [Weekly dependency / CVE review (2026-W51)](https://github.com/AngleOS/filmkit/issues/242) `filmkit#242`
+- [Weekly memory consolidation (2026-W51)](https://github.com/AngleOS/filmkit/issues/243) `filmkit#243`
+- [Site deploy: wait for a stable edge before live Lighthouse (stale CSP fails the gate)](https://github.com/AngleOS/filmkit/issues/247) `filmkit#247` · Medium
