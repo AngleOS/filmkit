@@ -13,12 +13,12 @@
     "Safari >= 17"
   ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build && node scripts/postbuild.mjs",
+    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev",
+    "build": "NEXT_TELEMETRY_DISABLED=1 next build && node scripts/postbuild.mjs",
     "start": "node scripts/serve.mjs out ${PORT:-3000}",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "test": "vitest run",
     "lighthouse": "node scripts/lighthouse.mjs"
   },
