@@ -7,6 +7,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "filmkit-site",
   "compatibility_date": "2026-12-01",
+  // Keep Wrangler usage metrics off in local runs and CI deploys (filmkit#284).
+  "send_metrics": false,
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "filmkit.anglehq.net", "custom_domain": true }],
