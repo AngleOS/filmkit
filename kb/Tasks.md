@@ -6,6 +6,7 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 - [Weekly review-findings mining (2026-W53)](https://github.com/AngleOS/filmkit/issues/291) `filmkit#291`
 - [Weekly dependency / CVE review (2026-W53)](https://github.com/AngleOS/filmkit/issues/292) `filmkit#292`
+- [Weekly memory consolidation (2026-W53)](https://github.com/AngleOS/filmkit/issues/293) `filmkit#293`
 
 ## Done
 
