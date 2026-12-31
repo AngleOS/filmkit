@@ -48,7 +48,7 @@
     "prepare": "node scripts/angle-theme.js"
   },
   "dependencies": {
-    "@clack/prompts": "1.9.0",
+    "@clack/prompts": "1.9.1",
     "@modelcontextprotocol/sdk": "1.32.3",
     "gsap": "3.15.1",
     "jsonc-parser": "3.3.1",
