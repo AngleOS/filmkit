@@ -11,7 +11,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## Done
 
-- [Site deploy: wait for a stable edge before live Lighthouse (stale CSP fails the gate)](https://github.com/AngleOS/filmkit/issues/247) `filmkit#247` · Medium
 - [Release filmkit to npm from Conventional Commits with release-please](https://github.com/AngleOS/filmkit/issues/248) `filmkit#248` · Medium
 - [Data binding: fill bars and counter from a CSV or JSON file in the studio](https://github.com/AngleOS/filmkit/issues/249) `filmkit#249` · Low
 - [Confirm the master `site` deploy is green after the stable-edge gate (filmkit#247)](https://github.com/AngleOS/filmkit/issues/251) `filmkit#251` · Medium
@@ -21,3 +20,4 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [feat(seo): serve IndexNow key file and notify IndexNow on production deploy](https://github.com/AngleOS/filmkit/issues/263) `filmkit#263` · Medium
 - [chore(seo): add filmkit's indexnow_key to AngleOS/seo sites.json](https://github.com/AngleOS/filmkit/issues/265) `filmkit#265` · Medium
 - [chore(master): release 0.4.0](https://github.com/AngleOS/filmkit/pull/266) `filmkit#266`
+- [feat(seo): build JSON-LD, sitemap and robots.txt with @angleos/seo](https://github.com/AngleOS/filmkit/issues/268) `filmkit#268` · Medium
