@@ -11,9 +11,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## Done
 
-- [Release filmkit to npm from Conventional Commits with release-please](https://github.com/AngleOS/filmkit/issues/248) `filmkit#248` · Medium
-- [Data binding: fill bars and counter from a CSV or JSON file in the studio](https://github.com/AngleOS/filmkit/issues/249) `filmkit#249` · Low
-- [Confirm the master `site` deploy is green after the stable-edge gate (filmkit#247)](https://github.com/AngleOS/filmkit/issues/251) `filmkit#251` · Medium
 - [Add WebSite JSON-LD, reference Angle by @id, set the sitemap lastmod and shorten the meta description](https://github.com/AngleOS/filmkit/issues/258) `filmkit#258` · Low
 - [ci: run the AngleOS/seo SEO gate on PRs and master](https://github.com/AngleOS/filmkit/issues/259) `filmkit#259` · Medium
 - [Confirm the SEO gate's summary on a filmkit PR against master's baseline](https://github.com/AngleOS/filmkit/issues/262) `filmkit#262` · Medium
@@ -21,3 +18,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [chore(seo): add filmkit's indexnow_key to AngleOS/seo sites.json](https://github.com/AngleOS/filmkit/issues/265) `filmkit#265` · Medium
 - [chore(master): release 0.4.0](https://github.com/AngleOS/filmkit/pull/266) `filmkit#266`
 - [feat(seo): build JSON-LD, sitemap and robots.txt with @angleos/seo](https://github.com/AngleOS/filmkit/issues/268) `filmkit#268` · Medium
+- [Prune config pinning tests (Test audit)](https://github.com/AngleOS/filmkit/issues/272) `filmkit#272` · Medium
+- [Weekly review-findings mining (2026-W52)](https://github.com/AngleOS/filmkit/issues/278) `filmkit#278`
+- [Weekly dependency / CVE review (2026-W52)](https://github.com/AngleOS/filmkit/issues/280) `filmkit#280`
