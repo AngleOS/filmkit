@@ -11,8 +11,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## Done
 
-- [Confirm the SEO gate's summary on a filmkit PR against master's baseline](https://github.com/AngleOS/filmkit/issues/262) `filmkit#262` · Medium
-- [chore(seo): add filmkit's indexnow_key to AngleOS/seo sites.json](https://github.com/AngleOS/filmkit/issues/265) `filmkit#265` · Medium
 - [Prune config pinning tests (Test audit)](https://github.com/AngleOS/filmkit/issues/272) `filmkit#272` · Medium
 - [Weekly review-findings mining (2026-W52)](https://github.com/AngleOS/filmkit/issues/278) `filmkit#278`
 - [Weekly dependency / CVE review (2026-W52)](https://github.com/AngleOS/filmkit/issues/280) `filmkit#280`
