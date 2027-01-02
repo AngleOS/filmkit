@@ -12,12 +12,10 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 ## Done
 
 - [Confirm the SEO gate's summary on a filmkit PR against master's baseline](https://github.com/AngleOS/filmkit/issues/262) `filmkit#262` · Medium
-- [feat(seo): serve IndexNow key file and notify IndexNow on production deploy](https://github.com/AngleOS/filmkit/issues/263) `filmkit#263` · Medium
 - [chore(seo): add filmkit's indexnow_key to AngleOS/seo sites.json](https://github.com/AngleOS/filmkit/issues/265) `filmkit#265` · Medium
-- [chore(master): release 0.4.0](https://github.com/AngleOS/filmkit/pull/266) `filmkit#266`
-- [feat(seo): build JSON-LD, sitemap and robots.txt with @angleos/seo](https://github.com/AngleOS/filmkit/issues/268) `filmkit#268` · Medium
 - [Prune config pinning tests (Test audit)](https://github.com/AngleOS/filmkit/issues/272) `filmkit#272` · Medium
 - [Weekly review-findings mining (2026-W52)](https://github.com/AngleOS/filmkit/issues/278) `filmkit#278`
 - [Weekly dependency / CVE review (2026-W52)](https://github.com/AngleOS/filmkit/issues/280) `filmkit#280`
 - [Weekly memory consolidation (2026-W52)](https://github.com/AngleOS/filmkit/issues/282) `filmkit#282`
 - [build: turn off Next.js and Wrangler telemetry for the site](https://github.com/AngleOS/filmkit/issues/284) `filmkit#284` · Medium
+- [build(deps): bump the actions group with 3 updates](https://github.com/AngleOS/filmkit/pull/287) `filmkit#287`
