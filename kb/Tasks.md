@@ -11,7 +11,6 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 
 ## Done
 
-- [ci: run the AngleOS/seo SEO gate on PRs and master](https://github.com/AngleOS/filmkit/issues/259) `filmkit#259` · Medium
 - [Confirm the SEO gate's summary on a filmkit PR against master's baseline](https://github.com/AngleOS/filmkit/issues/262) `filmkit#262` · Medium
 - [feat(seo): serve IndexNow key file and notify IndexNow on production deploy](https://github.com/AngleOS/filmkit/issues/263) `filmkit#263` · Medium
 - [chore(seo): add filmkit's indexnow_key to AngleOS/seo sites.json](https://github.com/AngleOS/filmkit/issues/265) `filmkit#265` · Medium
@@ -21,3 +20,4 @@ _Mirror of the [Angle board](https://github.com/orgs/AngleOS/projects/5) — gen
 - [Weekly review-findings mining (2026-W52)](https://github.com/AngleOS/filmkit/issues/278) `filmkit#278`
 - [Weekly dependency / CVE review (2026-W52)](https://github.com/AngleOS/filmkit/issues/280) `filmkit#280`
 - [Weekly memory consolidation (2026-W52)](https://github.com/AngleOS/filmkit/issues/282) `filmkit#282`
+- [build: turn off Next.js and Wrangler telemetry for the site](https://github.com/AngleOS/filmkit/issues/284) `filmkit#284` · Medium
